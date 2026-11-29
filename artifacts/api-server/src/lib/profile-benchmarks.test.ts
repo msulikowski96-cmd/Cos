@@ -171,3 +171,15 @@ describe("mapowanie meczu z API Riot", () => {
     expect(a.skillshotStats.hitRate).toBeGreaterThan(0);
   });
 });
+
+describe("uwagi z przeglądu", () => {
+  it("pewność szacunku liczy się z gier użytych przez model, a nie ze wszystkich", () => {
+    const mixed = [game({ role: "TOP" }), ...Array.from({ length: 19 }, () => game({ teamPosition: "" }))];
+    const a = computeIndependentAnalysisV2(mixed);
+    expect(a.predictedTier.confidence).toBe("Niska");
+  });
+  it("bez rangi i bez gier z rolą porównanie jest oznaczone jako domyślne", () => {
+    const a = computeIndependentAnalysisV2(Array.from({ length: 12 }, () => game({ teamPosition: "" })));
+    expect(a.benchmarkSource).toBe("default");
+  });
+});

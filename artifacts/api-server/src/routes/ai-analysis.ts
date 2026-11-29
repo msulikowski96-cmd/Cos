@@ -5,6 +5,7 @@ import { cache } from "../lib/cache";
 import { getChampionName } from "../lib/ddragon";
 import { requireUsage } from "../middlewares/auth";
 import { computeIndependentAnalysisV2, type MatchDataV2 } from "../lib/analysis-engine-v2";
+import { toMatchDataV2 } from "../lib/match-data-v2";
 import {
   AI_REPORT_PIPELINE_VERSION,
   FALLBACK_AI_MODEL,
@@ -36,79 +37,6 @@ function round1(value: number): number {
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
-}
-
-function parseMatch(matchId: string, matchData: any, puuid: string): MatchDataV2 | null {
-  if (matchData.info?.gameMode === "CHERRY") return null;
-  const participants: any[] = matchData.info?.participants ?? [];
-  const participant = participants.find((item: any) => item.puuid === puuid);
-  if (!participant) return null;
-
-  const gameDuration = finiteNumber(matchData.info?.gameDuration);
-  const teamParticipants = participants.filter((item: any) => item.teamId === participant.teamId);
-  const afkTeammate = teamParticipants.some(
-    (item: any) => item.puuid !== puuid && finiteNumber(item.timePlayed, gameDuration) < gameDuration * 0.5,
-  );
-  const wasAfk = finiteNumber(participant.timePlayed, gameDuration) < gameDuration * 0.5;
-  const teamPosition = participant.teamPosition || participant.individualPosition || "";
-
-  return {
-    matchId,
-    gameMode: String(matchData.info?.gameMode ?? ""),
-    gameDuration,
-    gameEndTimestamp: finiteNumber(matchData.info?.gameEndTimestamp),
-    win: Boolean(participant.win),
-    championName: String(participant.championName ?? "Unknown"),
-    kills: finiteNumber(participant.kills),
-    deaths: finiteNumber(participant.deaths),
-    assists: finiteNumber(participant.assists),
-    totalDamageDealt: finiteNumber(participant.totalDamageDealtToChampions),
-    goldEarned: finiteNumber(participant.goldEarned),
-    cs: finiteNumber(participant.totalMinionsKilled) + finiteNumber(participant.neutralMinionsKilled),
-    visionScore: finiteNumber(participant.visionScore),
-    teamKills: teamParticipants.reduce((sum: number, item: any) => sum + finiteNumber(item.kills), 0),
-    teamDamageDealt: teamParticipants.reduce((sum: number, item: any) => sum + finiteNumber(item.totalDamageDealtToChampions), 0),
-    doubleKills: finiteNumber(participant.doubleKills),
-    tripleKills: finiteNumber(participant.tripleKills),
-    quadraKills: finiteNumber(participant.quadraKills),
-    pentaKills: finiteNumber(participant.pentaKills),
-    wardsPlaced: finiteNumber(participant.wardsPlaced),
-    wardsKilled: finiteNumber(participant.wardsKilled),
-    controlWardsPlaced: finiteNumber(participant.detectorWardsPlaced ?? participant.visionWardsBoughtInGame),
-    damageTaken: finiteNumber(participant.totalDamageTaken),
-    selfMitigatedDamage: finiteNumber(participant.damageSelfMitigated),
-    soloKills: finiteNumber(participant.challenges?.soloKills),
-    turretKills: finiteNumber(participant.turretKills),
-    firstBloodKill: Boolean(participant.firstBloodKill),
-    firstBloodAssist: Boolean(participant.firstBloodAssist),
-    objectivesStolen: finiteNumber(participant.objectivesStolen),
-    teamPosition: String(teamPosition),
-    physicalDamage: finiteNumber(participant.physicalDamageDealtToChampions),
-    magicDamage: finiteNumber(participant.magicDamageDealtToChampions),
-    trueDamage: finiteNumber(participant.trueDamageDealtToChampions),
-    timeSpentDead: finiteNumber(participant.totalTimeSpentDead),
-    longestTimeAlive: finiteNumber(participant.longestTimeSpentLiving),
-    dragonKills: finiteNumber(participant.challenges?.dragonKills),
-    inhibitorKills: finiteNumber(participant.inhibitorKills),
-    bountyGold: participant.bountyLevel
-      ? finiteNumber(participant.bountyLevel) * 150
-      : finiteNumber(participant.challenges?.bountyGold),
-    maxCsAdvantage: finiteNumber(participant.challenges?.maxCsAdvantageOnLaneOpponent),
-    skillshotsLanded: finiteNumber(participant.challenges?.skillshotsLanded),
-    skillshotsDodged: finiteNumber(participant.challenges?.skillshotsDodged),
-    teamDamagePct: participant.challenges?.teamDamagePercentage
-      ? finiteNumber(participant.challenges.teamDamagePercentage) * 100
-      : 0,
-    enemyMissedCS: finiteNumber(participant.challenges?.enemyMissedCS),
-    goldPerMinute: finiteNumber(
-      participant.challenges?.goldPerMinute,
-      gameDuration > 0 ? finiteNumber(participant.goldEarned) / gameDuration * 60 : 0,
-    ),
-    teamTurretKills: teamParticipants.reduce((sum: number, item: any) => sum + finiteNumber(item.turretKills), 0),
-    teamObjectivesStolen: teamParticipants.reduce((sum: number, item: any) => sum + finiteNumber(item.objectivesStolen), 0),
-    hadAfkTeammate: afkTeammate,
-    wasAfk,
-  };
 }
 
 async function fetchSourceData(
@@ -156,7 +84,7 @@ async function fetchSourceData(
           signal,
         );
         const matchData = await response.json();
-        return parseMatch(matchId, matchData, puuid);
+        return toMatchDataV2(matchData, puuid, matchId);
       } catch {
         return null;
       }
@@ -287,7 +215,7 @@ router.get("/:puuid/ai-report", requireUsage("ai_analysis"), async (req, res) =>
     if (isClosed()) return;
 
     const stats = summarizeMatches(source.matches);
-    const analysis = computeIndependentAnalysisV2(source.matches);
+    const analysis = computeIndependentAnalysisV2(source.matches, { tier: source.soloQ?.tier });
     req.log?.info?.({ durationMs: Date.now() - fetchStartedAt, matches: source.matches.length }, "AI report source data ready");
 
     const generationStartedAt = Date.now();

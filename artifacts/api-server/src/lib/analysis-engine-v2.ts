@@ -449,7 +449,8 @@ export function computeIndependentAnalysisV2(rawMatches: MatchDataV2[], options:
 
   // Szacowana ranga: model dopasowany do prawdziwych meczów. Pewność nigdy nie jest „Wysoka”, bo błąd bywa rzędu rangi.
   const rank = estimateRank(matches);
-  const rankConfidence = N < 10 || roleShare < 50 ? "Niska" : "Średnia";
+  // pewność z liczby gier, które faktycznie weszły do modelu (tylko gry z rozpoznaną rolą)
+  const rankConfidence = !rank || rank.games < 10 || roleShare < 50 ? "Niska" : "Średnia";
   const validationText = RANK_VALIDATION ? ` Na prawdziwych profilach spoza próbki uczącej szacunek mieścił się w granicach ±1 rangi w ${RANK_VALIDATION.within1Pct}% przypadków.` : "";
   const predictedTier = rank
     ? { tier: rank.tier, division: "", lp: 0, confidence: rankConfidence, description: `Orientacyjny szacunek ze statystyk ostatnich gier (model dopasowany do ${BENCH_META.matches} prawdziwych meczów rankingowych z EUW). Może się mylić o rangę lub więcej.${validationText}` }

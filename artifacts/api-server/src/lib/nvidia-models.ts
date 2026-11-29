@@ -6,13 +6,14 @@ export const RETIRED_MODELS = new Set([
   "qwen/qwen3-next-80b-a3b-instruct",
   "meta/llama-3.3-70b-instruct",
   "meta/llama-3.1-8b-instruct",
+  "openai/gpt-oss-20b", // koniec życia 2026-11-18 (410 Gone)
 ]);
 
 // Sprawdzone na darmowym API NVIDIA (październik 2026):
 // - nemotron-3-ultra: najlepsza jakość po polsku, ale wolny (ok. 1,5–2,5 min na duży raport),
-// - gpt-oss-20b: szybki (ok. 20–50 s), słabszy merytorycznie.
+// - nemotron-3.5-lightning: szybszy zamiennik wycofanego gpt-oss-20b (jest na liście /v1/models; ustaw NVIDIA_FAST_MODEL, jeśli wolisz inny).
 export const QUALITY_MODEL = "nvidia/nemotron-3-ultra-550b-a55b";
-export const FAST_MODEL = "openai/gpt-oss-20b";
+export const FAST_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
 const env = (name: string) => process.env[name]?.trim() || undefined;
 

@@ -1032,7 +1032,7 @@ function ProfileTextSummary({ data, gameName }: { data: any; gameName: string })
           <div className="flex items-center gap-1.5 mb-2">
             <Trophy className="w-3 h-3 text-primary/70" />
             <span className="text-[9px] font-bold text-foreground/50 uppercase tracking-wider">
-              vs. Średnia rangi{data.benchmarkTier ? ` ${data.benchmarkTier}` : ""}{data.benchmarkSource === "estimated" ? " (szacowanej)" : ""}
+              vs. Średnia rangi{data.benchmarkTier ? ` ${data.benchmarkTier}` : ""}{data.benchmarkSource === "estimated" ? " (szacowanej)" : data.benchmarkSource === "default" ? " (domyślnej, brak danych o rangie)" : ""}
             </span>
           </div>
           <div className="space-y-1.5">
@@ -1570,7 +1570,7 @@ function AnalysisSection({ data, isLoading, recentMatches, region, gameName, tag
       {/* Rank Benchmarks */}
       {rankBenchmarks?.length > 0 && (
         <div className="glass-panel p-4">
-          <p className="section-title"><Gauge className="w-3.5 h-3.5 text-primary" /> Porównanie z rangą{data.benchmarkTier ? ` ${data.benchmarkTier}` : ""}{data.benchmarkSource === "estimated" ? " (szacowaną)" : ""} <InfoTooltip text="Twoje średnie z ostatnich gier na głównej roli porównane ze średnią graczy tej samej roli i rangi, policzoną z prawdziwych meczów rankingowych z EUW. Zielone = lepiej niż średnia rangi, czerwone = gorzej; przy śmierciach zielone znaczy mniej śmierci niż średnio. Jeśli nie masz rangi solo/duo, porównujemy z rangą oszacowaną z Twoich statystyk." /></p>
+          <p className="section-title"><Gauge className="w-3.5 h-3.5 text-primary" /> Porównanie z rangą{data.benchmarkTier ? ` ${data.benchmarkTier}` : ""}{data.benchmarkSource === "estimated" ? " (szacowaną)" : data.benchmarkSource === "default" ? " (domyślną, brak danych o rangie)" : ""} <InfoTooltip text="Twoje średnie z ostatnich gier na głównej roli porównane ze średnią graczy tej samej roli i rangi, policzoną z prawdziwych meczów rankingowych z EUW. Zielone = lepiej niż średnia rangi, czerwone = gorzej; przy śmierciach zielone znaczy mniej śmierci niż średnio. Jeśli nie masz rangi solo/duo, porównujemy z rangą oszacowaną z Twoich statystyk." /></p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {rankBenchmarks.map((b: any, i: number) => {
               const isGood = b.pctDiff >= 0;
