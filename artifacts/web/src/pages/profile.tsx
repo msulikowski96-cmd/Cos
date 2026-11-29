@@ -1032,7 +1032,7 @@ function ProfileTextSummary({ data, gameName }: { data: any; gameName: string })
           <div className="flex items-center gap-1.5 mb-2">
             <Trophy className="w-3 h-3 text-primary/70" />
             <span className="text-[9px] font-bold text-foreground/50 uppercase tracking-wider">
-              vs. Średnia rangi{predictedTier?.tier ? ` ${predictedTier.tier}` : ""}
+              vs. Średnia rangi{data.benchmarkTier ? ` ${data.benchmarkTier}` : ""}{data.benchmarkSource === "estimated" ? " (szacowanej)" : data.benchmarkSource === "default" ? " (domyślnej, brak danych o rangie)" : ""}
             </span>
           </div>
           <div className="space-y-1.5">
@@ -1570,7 +1570,7 @@ function AnalysisSection({ data, isLoading, recentMatches, region, gameName, tag
       {/* Rank Benchmarks */}
       {rankBenchmarks?.length > 0 && (
         <div className="glass-panel p-4">
-          <p className="section-title"><Gauge className="w-3.5 h-3.5 text-primary" /> Porównanie z rangą <InfoTooltip text="Porównanie Twoich statystyk ze średnią graczy Twojej szacowanej rangi. Zielone = powyżej średniej, czerwone = poniżej. Procentowa różnica pokazuje jak daleko jesteś od typowego gracza na Twoim poziomie." /></p>
+          <p className="section-title"><Gauge className="w-3.5 h-3.5 text-primary" /> Porównanie z rangą{data.benchmarkTier ? ` ${data.benchmarkTier}` : ""}{data.benchmarkSource === "estimated" ? " (szacowaną)" : data.benchmarkSource === "default" ? " (domyślną, brak danych o rangie)" : ""} <InfoTooltip text="Twoje średnie z ostatnich gier na głównej roli porównane ze średnią graczy tej samej roli i rangi, policzoną z prawdziwych meczów rankingowych z EUW. Zielone = lepiej niż średnia rangi, czerwone = gorzej; przy śmierciach zielone znaczy mniej śmierci niż średnio. Jeśli nie masz rangi solo/duo, porównujemy z rangą oszacowaną z Twoich statystyk." /></p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {rankBenchmarks.map((b: any, i: number) => {
               const isGood = b.pctDiff >= 0;
@@ -2120,7 +2120,9 @@ export default function Profile() {
   const { data: rankedStats, isLoading: isLoadingRanked } = useGetSummonerRanked(puuid, { region }, { query: { enabled: !!puuid } });
   const { data: matches, isLoading: isLoadingMatches } = useGetSummonerMatches(puuid, { region, count: matchCount }, { query: { enabled: !!puuid } });
   const { data: mastery, isLoading: isLoadingMastery } = useGetSummonerMastery(puuid, { region, count: 5 }, { query: { enabled: !!puuid } });
-  const { data: analysis, isLoading: isLoadingAnalysis } = useGetSummonerAnalysis(puuid, { region, count: 20 }, { query: { enabled: !!puuid } });
+  // „Średnia rangi” w analizie liczy się dla rzeczywistej rangi gracza; bez rangi serwer użyje szacunku.
+  const soloTier = (rankedStats as any[] | undefined)?.find((r: any) => r.queueType === "RANKED_SOLO_5x5")?.tier as string | undefined;
+  const { data: analysis, isLoading: isLoadingAnalysis } = useGetSummonerAnalysis(puuid, { region, count: 20, ...(soloTier ? { tier: soloTier } : {}) } as any, { query: { enabled: !!puuid && !isLoadingRanked } });
   const { data: liveGame, refetch: refetchLiveGame } = useGetLiveGame(puuid, { region, summonerId }, { query: { enabled: !!puuid && !!summonerId, retry: false, staleTime: 0, gcTime: 30_000 } });
   useEffect(() => {
     if (!puuid || !summonerId) return;
@@ -2359,7 +2361,7 @@ export default function Profile() {
                     border: "1px solid #4a3d80",
                   }}>
                     <p className="text-[9px] uppercase tracking-[0.15em] font-bold mb-2 flex items-center gap-1" style={{ color: "#9c7bff" }}>
-                      <Brain className="w-3 h-3" /> Szacowana ranga AI
+                      <Brain className="w-3 h-3" /> Szacowana ranga AI <InfoTooltip text={analysis.predictedTier.description} />
                     </p>
                     <div className="flex items-center gap-2.5">
                       <img src={`https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/${analysis.predictedTier.tier.toLowerCase()}.png`}
@@ -2367,9 +2369,11 @@ export default function Profile() {
                         onError={(e) => { e.currentTarget.style.display = "none"; }} />
                       <div>
                         <p className="text-sm font-bold text-gradient-purple">
-                          {analysis.predictedTier.tier} {analysis.predictedTier.division}
+                          {analysis.predictedTier.tier}{analysis.predictedTier.division ? ` ${analysis.predictedTier.division}` : ""}
                         </p>
-                        <p className="text-[10px] text-muted-foreground">~{analysis.predictedTier.lp} LP · {analysis.predictedTier.confidence}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {analysis.predictedTier.lp > 0 ? `~${analysis.predictedTier.lp} LP · ` : ""}Szacunek orientacyjny · pewność {String(analysis.predictedTier.confidence).toLowerCase()}
+                        </p>
                       </div>
                     </div>
                   </div>

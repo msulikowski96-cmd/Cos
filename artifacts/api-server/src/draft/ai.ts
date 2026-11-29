@@ -8,9 +8,9 @@ const apiKey = () => (process.env.AI_API_KEY || process.env.NVIDIA_API_KEY || ""
 const baseURL = () => process.env.AI_BASE_URL?.trim() || "https://integrate.api.nvidia.com/v1";
 
 // Sprawdzone w październiku 2026 na darmowym API NVIDIA: nemotron-3-ultra daje najlepsze porady (~85 s),
-// gpt-oss-20b jest szybszym zapasem (~30–60 s). Wcześniejsze qwen3-next i llama-3.3-70b wycofano.
+// nemotron-3.5-lightning jest szybszym zapasem (gpt-oss-20b wycofano 2026-11-18, wcześniej także qwen3-next i llama-3.3-70b).
 // Zmienne środowiskowe (AI_MODEL, NVIDIA_MODEL, NVIDIA_AI_MODEL) mają pierwszeństwo.
-const DEFAULT_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b", "openai/gpt-oss-20b"];
+const DEFAULT_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning-30b-a3b"];
 const models = () =>
   [...new Set([process.env.AI_MODEL, process.env.NVIDIA_MODEL, process.env.NVIDIA_AI_MODEL, ...DEFAULT_MODELS].map((m) => m?.trim()).filter(Boolean) as string[])].slice(0, 3);
 

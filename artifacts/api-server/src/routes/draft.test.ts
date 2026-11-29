@@ -120,7 +120,7 @@ describe("serwer API", () => {
     expect(lines.some((l) => l.type === "progress")).toBe(true);
     const body = lines[lines.length - 1];
     expect(body.type).toBe("done");
-    expect(body.model).toBe("openai/gpt-oss-20b");
+    expect(body.model).toBe("nvidia/nemotron-3.5-lightning-30b-a3b");
     expect(body.report.lanes[0]).toMatchObject({ role: "Top", ally: "Garen", enemy: "Darius" });
     expect(body.report.threats[0].champion).toBe("Zed");
 
