@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Dices, Eraser, Link2, ArrowLeftRight, Check } from "lucide-react";
+import { Dices, Eraser, Link2, ArrowLeftRight, Check, Wrench } from "lucide-react";
+import { Link } from "wouter";
+import { ROLES } from "@workspace/draft-core";
 import { DraftBoard, type SlotRef } from "./components/DraftBoard";
 import { ChampionPicker } from "./components/ChampionPicker";
 import { Report } from "./components/Report";
@@ -134,6 +136,13 @@ export default function DraftPage() {
           <button className="btn" onClick={() => update((d) => Object.assign(d, emptyDraft()))}>
             <Eraser size={15} /> Wyczyść
           </button>
+          <Link
+            className="btn"
+            href={`/optymalizator#${encodeDraft(draft)}&rola=${ROLES[Math.max(0, myChampion ? draft[mySide].indexOf(myChampion) : 2)] ?? "M"}&strona=${mySide}`}
+            title="Przenieś oba składy do kalkulatora buildu"
+          >
+            <Wrench size={15} /> Build pod ten skład
+          </Link>
           <button className="btn btn-gold" onClick={copyLink}>
             {copied ? <Check size={15} /> : <Link2 size={15} />} {copied ? "Skopiowano" : "Udostępnij"}
           </button>

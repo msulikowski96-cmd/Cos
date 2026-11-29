@@ -53,7 +53,8 @@ describe("renderRoute", () => {
   it("optymalizator opisuje to samo narzędzie, które widać na stronie", () => {
     const m = renderRoute("/optymalizator");
     expect(m.title).toContain("Optymalizator");
-    expect(m.bodyHtml).toContain("Wygeneruj build");
+    expect(m.bodyHtml).toContain("Ułóż build z AI");
+    expect(m.bodyHtml).toContain("Data Dragon");
     expect(m.bodyHtml).toContain("wymaga darmowego konta");
     expect(m.bodyHtml).not.toContain("Kalkulator buildu League of Legends");
   });
