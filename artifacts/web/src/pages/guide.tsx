@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { ArticleCard } from "@/pages/article";
 import { usePageTitle } from "@/lib/usePageTitle";
 
-const ORDER: Category[] = ["Draft", "Rozgrywka", "Statystyki", "Ranked", "Nexus Draft"];
+const ORDER: Category[] = ["Dane", "Draft", "Rozgrywka", "Statystyki", "Ranked", "Nexus Draft"];
 
 /** Lista poradników pogrupowana według kategorii. */
 export default function Guide() {

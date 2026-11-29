@@ -1,4 +1,6 @@
 import type { Article } from "../types";
+import { STATS } from "../data/stats.generated";
+import { fmt, pct, ROLES, ROLE_LABEL, table } from "../data/format";
 
 export const article: Article = {
   slug: "role-w-lol",
@@ -62,16 +64,20 @@ Gdy trafisz na rolę, której zwykle nie grasz, nie próbuj grać „jak główn
 
 ## Statystyki różnią się zależnie od roli
 
-Te same liczby oznaczają co innego na różnych pozycjach. Orientacyjne wartości:
+Te same liczby oznaczają co innego na różnych pozycjach. Mediany z naszych danych (rankedy EUW, wszystkie rangi razem):
 
-| Rola | KP (udział w zabójstwach) | CS/min | Vision Score |
-| Top | 45–55% | wysokie | niższe |
-| Jungle | 60–75% | średnie | średnie |
-| Mid | 55–65% | wysokie | średnie |
-| ADC | 55–65% | najwyższe | niższe |
-| Support | 65–80% | bardzo niskie | najwyższe |
+${table(
+  ["Rola", "KP (udział w zabójstwach)", "CS/min", "Vision Score/min", "Zgony na grę"],
+  ROLES.map((r) => [
+    ROLE_LABEL[r],
+    pct(STATS.byRole[r].kp.median, 0),
+    fmt(STATS.byRole[r].csMin.median, 2),
+    fmt(STATS.byRole[r].vsMin.median, 2),
+    fmt(STATS.byRole[r].deaths.median, 0),
+  ]),
+)}
 
-Profil gracza w Nexus Draft wykrywa twoją główną rolę i porównuje twoje wyniki z normami dla tej roli i twojej rangi, dlatego wnioski są sprawiedliwe także dla supportów i toplanerów. Więcej o samych wskaźnikach w artykule [Jak czytać statystyki gracza](/poradnik/jak-czytac-statystyki).
+Profil gracza w Nexus Draft wykrywa twoją główną rolę i uwzględnia ją przy porównaniach, bo support z CS na poziomie 1,1 robi to, co powinien, a ADC z takim wynikiem już nie. Skąd bierzemy te liczby, opisujemy w tekście [Jak działa Nexus Draft](/poradnik/jak-dziala-nexus-draft), a więcej o samych wskaźnikach w artykule [Jak czytać statystyki gracza](/poradnik/jak-czytac-statystyki).
 
 ## Jak role tworzą skład
 

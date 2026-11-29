@@ -18,21 +18,49 @@ if (!matches.length) throw new Error("Brak meczów w " + DIR);
 const GROUPS = ["BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER_PLUS"];
 const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
-const sorted = (a) => [...a].sort((x, y) => x - y);
-const quant = (a, q) => {
-  if (!a.length) return null;
-  const s = sorted(a);
-  const i = (s.length - 1) * q;
-  const lo = Math.floor(i);
-  return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo);
-};
 const r = (x, d = 1) => (x == null ? null : Math.round(x * 10 ** d) / 10 ** d);
-const summary = (a, d = 1) => ({ n: a.length, p25: r(quant(a, 0.25), d), median: r(quant(a, 0.5), d), p75: r(quant(a, 0.75), d) });
-// Odsetek z przedziałem ufności 95% (przybliżenie normalne) — pokazujemy, jak bardzo próbka może się mylić.
-const rate = (wins, n) => {
-  if (!n) return { n: 0, rate: null, ci: null };
-  const p = wins / n;
-  return { n, rate: r(p * 100, 1), ci: r(1.96 * Math.sqrt((p * (1 - p)) / n) * 100, 1) };
+
+// Każda ranga liczy się tak samo, niezależnie od tego, ile meczów w niej zebrano (Master+ jest w próbce
+// nadreprezentowany, bo ci gracze grają najwięcej). W analizie jednej rangi wagi są równe, więc nic się nie zmienia.
+const groupWeight = (list) => {
+  const c = {};
+  for (const x of list) c[x.g] = (c[x.g] ?? 0) + 1;
+  return (x) => 1 / c[x.g];
+};
+
+// Kwantyl ważony (interpolacja jak w metodzie Hazena).
+const wquant = (items, q) => {
+  if (!items.length) return null;
+  const s = [...items].sort((a, b) => a.v - b.v);
+  const total = s.reduce((t, i) => t + i.w, 0);
+  let cum = 0;
+  const pts = s.map((i) => ({ v: i.v, p: (cum += i.w) / total - i.w / total / 2 }));
+  if (q <= pts[0].p) return pts[0].v;
+  if (q >= pts.at(-1).p) return pts.at(-1).v;
+  const k = pts.findIndex((x) => x.p >= q);
+  const lo = pts[k - 1];
+  const hi = pts[k];
+  return lo.v + ((hi.v - lo.v) * (q - lo.p)) / (hi.p - lo.p);
+};
+const summary = (list, f, d = 1) => {
+  const w = groupWeight(list);
+  const items = list.map((x) => ({ v: f(x), w: w(x) })).filter((i) => i.v != null && Number.isFinite(i.v));
+  return { n: items.length, p25: r(wquant(items, 0.25), d), median: r(wquant(items, 0.5), d), p75: r(wquant(items, 0.75), d) };
+};
+// Odsetek z przedziałem ufności 95% liczonym z efektywnej liczby przypadków (Kish) — przy wagach jest ona mniejsza niż n.
+const rate = (list, isWin) => {
+  if (!list.length) return { n: 0, rate: null, ci: null };
+  const w = groupWeight(list);
+  let sw = 0, sww = 0, sx = 0;
+  for (const x of list) {
+    const wi = w(x);
+    sw += wi;
+    sww += wi * wi;
+    if (isWin(x)) sx += wi;
+  }
+  const p = sx / sw;
+  const nEff = (sw * sw) / sww;
+  return { n: list.length, rate: r(p * 100, 1), ci: r(1.96 * Math.sqrt((p * (1 - p)) / nEff) * 100, 1) };
 };
 
 // --- uczestnicy ---
@@ -62,20 +90,19 @@ for (const m of matches) {
   }
 }
 
-const pick = (list, f) => list.map(f).filter((x) => x != null && Number.isFinite(x));
 const metrics = (list) => ({
   n: list.length,
-  csMin: summary(pick(list, (p) => p.csMin), 2),
-  cs10: summary(pick(list, (p) => p.cs10), 1),
-  vsMin: summary(pick(list, (p) => p.vsMin), 2),
-  wardMin: summary(pick(list, (p) => p.wardMin), 2),
-  ctl: summary(pick(list, (p) => p.ctl), 1),
-  deaths: summary(pick(list, (p) => p.d), 1),
-  kda: summary(pick(list, (p) => p.kda), 2),
-  kp: summary(pick(list, (p) => p.kp), 1),
-  share: summary(pick(list, (p) => p.share), 1),
-  gold: summary(pick(list, (p) => p.gold), 0),
-  dmg: summary(pick(list, (p) => p.dmg), 0),
+  csMin: summary(list, (p) => p.csMin, 2),
+  cs10: summary(list, (p) => p.cs10, 1),
+  vsMin: summary(list, (p) => p.vsMin, 2),
+  wardMin: summary(list, (p) => p.wardMin, 2),
+  ctl: summary(list, (p) => p.ctl, 1),
+  deaths: summary(list, (p) => p.d, 1),
+  kda: summary(list, (p) => p.kda, 2),
+  kp: summary(list, (p) => p.kp, 1),
+  share: summary(list, (p) => p.share, 1),
+  gold: summary(list, (p) => p.gold, 0),
+  dmg: summary(list, (p) => p.dmg, 0),
 });
 
 const byRole = Object.fromEntries(ROLES.map((role) => [role, metrics(parts.filter((p) => p.role === role))]));
@@ -94,7 +121,7 @@ const BUCKETS = [
 const deathsWin = (list) =>
   BUCKETS.map(([label, lo, hi]) => {
     const l = list.filter((p) => p.d >= lo && p.d <= hi);
-    return { label, ...rate(l.filter((p) => p.win).length, l.length) };
+    return { label, ...rate(l, (p) => p.win) };
   });
 const deathsAll = deathsWin(parts);
 const deathsByRole = Object.fromEntries(ROLES.map((role) => [role, deathsWin(parts.filter((p) => p.role === role))]));
@@ -102,8 +129,7 @@ const deathsByRole = Object.fromEntries(ROLES.map((role) => [role, deathsWin(par
 // --- obiekty (po jednym wpisie na drużynę w meczu) ---
 const teams = matches.flatMap((m) => m.teams.map((t) => ({ ...t, g: m.g })));
 const first = (key) => {
-  const withFirst = teams.filter((t) => t[key].f);
-  return rate(withFirst.filter((t) => t.win).length, withFirst.length);
+  return rate(teams.filter((t) => t[key].f), (t) => t.win);
 };
 const objectives = {
   champion: first("champion"),
@@ -121,7 +147,7 @@ const dragonCount = [
   ["4+", 4, 99],
 ].map(([label, lo, hi]) => {
   const l = teams.filter((t) => t.dragon.n >= lo && t.dragon.n <= hi);
-  return { label, ...rate(l.filter((t) => t.win).length, l.length) };
+  return { label, ...rate(l, (t) => t.win) };
 });
 const baronCount = [
   ["0", 0, 0],
@@ -129,11 +155,10 @@ const baronCount = [
   ["2+", 2, 99],
 ].map(([label, lo, hi]) => {
   const l = teams.filter((t) => t.baron.n >= lo && t.baron.n <= hi);
-  return { label, ...rate(l.filter((t) => t.win).length, l.length) };
+  return { label, ...rate(l, (t) => t.win) };
 });
 
 // --- długość meczu i strona mapy ---
-const mins = matches.map((m) => m.dur / 60);
 const DUR = [
   ["do 20 min", 0, 20],
   ["20–25 min", 20, 25],
@@ -143,28 +168,17 @@ const DUR = [
   ["40+ min", 40, 999],
 ].map(([label, lo, hi]) => {
   const l = matches.filter((m) => m.dur / 60 >= lo && m.dur / 60 < hi);
-  return { label, n: l.length, share: r((l.length / matches.length) * 100, 1) };
+  const share = rate(matches, (m) => m.dur / 60 >= lo && m.dur / 60 < hi);
+  return { label, n: l.length, share: share.rate, ci: share.ci };
 });
-const blueWins = (list) => rate(list.filter((m) => m.teams.find((t) => t.id === 100)?.win).length, list.length);
+const blue = (m) => m.teams.find((t) => t.id === 100)?.win;
 const duration = {
-  overall: summary(mins, 1),
-  byGroup: Object.fromEntries(GROUPS.map((g) => [g, summary(matches.filter((m) => m.g === g).map((m) => m.dur / 60), 1)])),
+  overall: summary(matches, (m) => m.dur / 60, 1),
+  byGroup: Object.fromEntries(GROUPS.map((g) => [g, summary(matches.filter((m) => m.g === g), (m) => m.dur / 60, 1)])),
   buckets: DUR,
-  blueSide: blueWins(matches),
-  blueSideByGroup: Object.fromEntries(GROUPS.map((g) => [g, blueWins(matches.filter((m) => m.g === g))])),
+  blueSide: rate(matches, blue),
+  blueSideByGroup: Object.fromEntries(GROUPS.map((g) => [g, rate(matches.filter((m) => m.g === g), blue)])),
 };
-
-// --- najczęściej wybierani championowie ---
-const champs = {};
-for (const role of ROLES) {
-  const list = parts.filter((p) => p.role === role);
-  const c = {};
-  for (const p of list) c[p.champ] = (c[p.champ] ?? 0) + 1;
-  champs[role] = Object.entries(c)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 5)
-    .map(([champ, n]) => ({ champ, n, share: r((n / list.length) * 100, 1) }));
-}
 
 const patchCount = {};
 for (const m of matches) patchCount[m.v] = (patchCount[m.v] ?? 0) + 1;
@@ -183,6 +197,7 @@ const stats = {
     patches: Object.entries(patchCount)
       .sort((a, b) => b[1] - a[1])
       .map(([patch, n]) => ({ patch, n })),
+    weighting: "Każda ranga liczy się tak samo (wagi), bo Master+ jest w próbce nadreprezentowany.",
     matchesByGroup: Object.fromEntries(GROUPS.map((g) => [g, matches.filter((m) => m.g === g).length])),
   },
   byRole,
@@ -193,7 +208,6 @@ const stats = {
   dragonCount,
   baronCount,
   duration,
-  champs,
 };
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });

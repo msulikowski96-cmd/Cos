@@ -1,4 +1,10 @@
 import type { Article } from "../types";
+import { STATS } from "../data/stats.generated";
+import { fmt, int, pct, pooled, ROLES, ROLE_LABEL, table } from "../data/format";
+
+const kda = (r: (typeof ROLES)[number]) => STATS.byRole[r].kda;
+const kp = (r: (typeof ROLES)[number]) => STATS.byRole[r].kp;
+const share = (r: (typeof ROLES)[number]) => STATS.byRole[r].share;
 
 export const article: Article = {
   slug: "jak-czytac-statystyki",
@@ -17,46 +23,59 @@ Jedna gra to za mało, żeby cokolwiek ocenić. Zła seria przeciwników, przegr
 
 ## KDA — zabójstwa, zgony i asysty
 
-KDA to stosunek sumy zabójstw i asyst do liczby zgonów. Wartość około 3 uznaje się za dobrą, a powyżej 4 za bardzo dobrą, ale wiele zależy od roli i stylu gry.
+KDA to stosunek sumy zabójstw i asyst do liczby zgonów (przy zerze zgonów liczymy tak, jakby był jeden). Wartości różnią się między rolami, więc porównuj się z własną. W naszych danych z rankedów EUW mediana KDA wynosi:
+
+${table(
+  ["Rola", "Mediana KDA", "Górna ćwiartka od"],
+  ROLES.map((r) => [ROLE_LABEL[r], fmt(kda(r).median, 2), fmt(kda(r).p75, 2)]),
+)}
+
+Wynik około 3 jest więc dobry w każdej roli, a w topie to już górna ćwiartka graczy.
 
 - **Supporty i junglerzy** naturalnie mają więcej asyst, więc ich KDA bywa wyższe.
 - **Toplanerzy grający tanki** mogą mieć niskie KDA i nadal świetnie wykonywać swoje zadanie.
 - **Bardzo wysokie KDA przy niskim udziale w zabójstwach** często oznacza zbyt pasywną grę: unikasz ryzyka, ale nie pomagasz drużynie.
 
-Ważniejsza od samego KDA jest liczba zgonów. Średnio więcej niż sześć zgonów na grę to sygnał, że warto przyjrzeć się pozycjonowaniu i decyzjom o wejściu w walkę.
+Ważniejsza od samego KDA jest liczba zgonów. Mediana to ${Math.min(...ROLES.map((r) => STATS.byRole[r].deaths.median))}–${Math.max(...ROLES.map((r) => STATS.byRole[r].deaths.median))} zgonów na grę, a przy 9 lub więcej wygrywa tylko ${pct(STATS.deathsAll[4].rate, 0)} graczy. Szczegóły w artykule [Ile zgonów to za dużo](/poradnik/zgony-a-wygrana-dane).
 
 ## CS/min — efektywność farmienia
 
-CS (creep score) to liczba zabitych stworów i potworów. Na minutę gry pokazuje, jak dobrze zbierasz złoto bez walki. Orientacyjne normy dla ról zbierających stwory:
+CS (creep score) to liczba zabitych stworów i potworów. Na minutę gry pokazuje, jak dobrze zbierasz złoto bez walki. Wartości z naszych danych (mediana i środkowe 50% graczy):
 
-| Ranga | Typowe CS/min |
-| Żelazo–Brąz | 4–5 |
-| Srebro–Złoto | 5–7 |
-| Platyna–Szmaragd | 7–8 |
-| Diament i wyżej | 8 i więcej |
+${table(
+  ["Rola", "Mediana CS/min", "Typowy zakres"],
+  ROLES.map((r) => [ROLE_LABEL[r], pooled(r, "csMin", 2).median, pooled(r, "csMin", 2).range]),
+)}
 
-Każdy stwór to darmowe złoto. Różnica jednego CS na minutę w 25-minutowej grze to kilkaset sztuk złota, czyli mniej więcej równowartość jednego mniejszego przedmiotu. Supporty i część junglerów mają z założenia niższe CS, więc dla nich ten wskaźnik ma mniejsze znaczenie.
+CS rośnie z rangą, a dokładne wartości dla każdej roli i rangi (razem z CS po 10 minutach) podajemy w artykule [CS na minutę według roli i rangi](/poradnik/cs-na-minute-normy-ranga). Jeden dodatkowy CS na minutę to 25 stworów więcej w 25-minutowej grze. Support ma z założenia niski wynik (mediana ${pooled("UTILITY", "csMin", 1).median}), więc dla niego ten wskaźnik nie jest miarą gry.
 
 ## KP — udział w zabójstwach
 
-KP (kill participation) mówi, w ilu procentach zabójstw drużyny brałeś udział. Powyżej 60% oznacza, że jesteś tam, gdzie dzieje się gra. Poniżej 40% sugeruje, że grasz w oderwaniu od drużyny. Junglerzy i supporty zwykle mają 65–75%, toplanerzy 45–55%, bo spędzają więcej czasu na bocznej linii.
+KP (kill participation) mówi, w ilu procentach zabójstw drużyny brałeś udział: liczymy zabójstwa plus asysty i dzielimy przez wszystkie zabójstwa drużyny. Typowe wartości są niższe, niż się często sądzi:
+
+${table(
+  ["Rola", "Mediana KP", "Górna ćwiartka od"],
+  ROLES.map((r) => [ROLE_LABEL[r], pct(kp(r).median, 0), pct(kp(r).p75, 0)]),
+)}
+
+Jungler i support mają najwyższy udział, bo są najbliżej akcji, a toplaner najniższy, bo spędza więcej czasu sam na bocznej linii.
 
 Niski KP nie zawsze jest błędem. Gracz, który świadomie naciska boczną linię i zabiera wieże, może mieć niski udział w zabójstwach i jednocześnie wygrywać mecze. Dlatego KP warto czytać razem z obrażeniami zadanymi budynkom i wynikiem meczu.
 
 ## Udział w obrażeniach
 
-Ten wskaźnik pokazuje, jaki procent obrażeń drużyny zadanych championom pochodzi od ciebie. Postacie typu carry na środkowej i dolnej linii powinny mieć zwykle 25–35%. Jeśli grasz carry i masz wyraźnie mniej niż 20%, nie wypełniasz swojej roli: albo giniesz przed walką, albo stoisz za daleko. Jeśli tank ma ponad 30%, to często znak, że twoje carry nie dostarcza obrażeń.
+Ten wskaźnik pokazuje, jaki procent obrażeń drużyny zadanych championom pochodzi od ciebie. W naszych danych mediana to ${pct(share("MIDDLE").median)} na midzie, ${pct(share("BOTTOM").median)} na dole, ${pct(share("TOP").median)} w topie, ${pct(share("JUNGLE").median)} w jungli i ${pct(share("UTILITY").median)} u supporta. Środkowe 50% strzelców mieści się między ${fmt(share("BOTTOM").p25, 0)}% a ${fmt(share("BOTTOM").p75, 0)}%. Jeśli grasz carry i masz wyraźnie mniej, to warto sprawdzić, czy giniesz przed walką albo stoisz za daleko od niej.
 
 ## Vision Score — kontrola wizji
 
-Vision Score łączy postawione wardy, zniszczone wardy przeciwnika i czas, przez jaki twoja wizja dawała drużynie informacje. To jeden z najbardziej niedocenianych wskaźników. Prosta reguła: wynik wizji powinien być co najmniej równy długości gry w minutach, a u supportów półtora do dwóch razy większy. Kupowanie Control Warda przy każdym powrocie do bazy to najtańsza inwestycja w bezpieczeństwo całej drużyny.
+Vision Score łączy postawione wardy, zniszczone wardy przeciwnika i czas, przez jaki twoja wizja dawała drużynie informacje. W naszych danych mediana na minutę to ${fmt(Math.min(...(["TOP", "JUNGLE", "MIDDLE", "BOTTOM"] as const).map((r) => STATS.byRole[r].vsMin.median)), 2)}–${fmt(Math.max(...(["TOP", "JUNGLE", "MIDDLE", "BOTTOM"] as const).map((r) => STATS.byRole[r].vsMin.median)), 2)} dla ról poza supportem i ${pooled("UTILITY", "vsMin", 2).median} dla supporta, który odpowiada za większość wizji. Popularna reguła „wynik równy długości gry” (1,0 na minutę) to więc cel ambitny, a nie typowy wynik. Dokładne wartości według roli i rangi, razem z liczbą kupowanych Control Wardów, znajdziesz w artykule [Vision Score według roli i rangi](/poradnik/vision-score-normy-ranga).
 
 ## Wskaźniki, które liczy Nexus Draft
 
 Oprócz klasycznych statystyk profil gracza zawiera wskaźniki wyliczane z wielu meczów jednocześnie, między innymi:
 
 - **Ocena gracza od A do F** — zbiorczy wynik z kilkunastu wskaźników ważonych zależnie od roli.
-- **Porównanie z rangą** — o ile twoje KDA, CS/min czy KP odbiegają od średniej dla twojej rangi.
+- **Porównanie z rangą** — o ile twoje KDA, CS/min czy KP odbiegają od wartości odniesienia dla twojej rangi. Uwaga: te wartości ustawiliśmy wymagająco, wyżej niż zmierzone mediany z tego artykułu, więc traktuj je jako cel do osiągnięcia, a nie jako „średnią”.
 - **Wskaźnik tiltu** — czy po przegranej twoje wyniki w kolejnych grach wyraźnie spadają.
 - **Comeback i snowball** — jak często wygrywasz gry, w których przegrywałeś wczesną fazę, i jak często zamieniasz przewagę w wygraną.
 - **Krzywa mocy** — w której fazie gry (krótkie, średnie, długie mecze) radzisz sobie najlepiej.

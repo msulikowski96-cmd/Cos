@@ -1,4 +1,4 @@
-export type Category = "Draft" | "Statystyki" | "Rozgrywka" | "Ranked" | "Nexus Draft";
+export type Category = "Dane" | "Draft" | "Statystyki" | "Rozgrywka" | "Ranked" | "Nexus Draft";
 
 export interface Article {
   slug: string;

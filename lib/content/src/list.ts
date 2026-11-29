@@ -11,11 +11,22 @@ import { article as role } from "./articles/role-w-lol";
 import { article as live } from "./articles/analiza-meczu-na-zywo";
 import { article as metodologia } from "./articles/jak-dziala-nexus-draft";
 import { article as slownik } from "./articles/slownik-lol";
+import { article as csNaMinute } from "./articles/cs-na-minute-normy-ranga";
+import { article as vision } from "./articles/vision-score-normy-ranga";
+import { article as zgony } from "./articles/zgony-a-wygrana-dane";
+import { article as obiekty } from "./articles/obiekty-a-wygrana-dane";
+import { article as dlugosc } from "./articles/dlugosc-meczow-i-strona-mapy";
 import { renderMarkup, wordCount } from "./markup";
 
 
 /** Kolejność = kolejność na liście poradników. */
 export const ARTICLES: Article[] = [
+  // artykuły oparte na własnych danych są na początku: to one wyróżniają stronę
+  csNaMinute,
+  zgony,
+  obiekty,
+  vision,
+  dlugosc,
   jakWygracDraft,
   kompozycje,
   powerSpiki,

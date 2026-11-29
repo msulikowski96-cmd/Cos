@@ -27,6 +27,24 @@ export const int = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " 
 export const table = (head: string[], rows: (string | number)[][]) =>
   [head, ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
 
+export type MetricKey = "csMin" | "cs10" | "vsMin" | "wardMin" | "ctl" | "deaths" | "kda" | "kp" | "share" | "gold" | "dmg";
+
+/** Mediana dla roli i rangi albo „—”, gdy przypadków jest za mało. */
+export const medianCell = (role: Role, g: Group, key: MetricKey, d: number) => {
+  const c = STATS.byRoleGroup[role][g][key];
+  return c.n >= MIN_N ? fmt(c.median, d) : "—";
+};
+
+/** Tabela: wiersze to role, kolumny to rangi, w komórkach mediany. */
+export const roleGroupTable = (key: MetricKey, d: number, roles: readonly Role[] = ROLES) =>
+  table(["Rola", ...GROUPS.map((g) => GROUP_LABEL[g])], roles.map((r) => [ROLE_LABEL[r], ...GROUPS.map((g) => medianCell(r, g, key, d))]));
+
+/** Dane wszystkich rang razem (każda ranga z równą wagą): mediana i typowy zakres (środkowe 50% graczy). */
+export const pooled = (role: Role, key: MetricKey, d: number) => {
+  const c = STATS.byRole[role][key];
+  return { median: fmt(c.median, d), range: `${fmt(c.p25, d)}–${fmt(c.p75, d)}`, n: c.n };
+};
+
 /** Data w formacie „29 listopada 2026”. */
 export const plDate = (iso: string) =>
   new Date(iso + "T12:00:00Z").toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -47,7 +65,7 @@ Próbkę zbudowaliśmy tak: z każdej rangi od Brązu do Diamentu wylosowaliśmy
 
 Trzeba pamiętać o kilku ograniczeniach:
 
-- **Ranga dotyczy wylosowanego gracza, nie wszystkich dziesięciu.** Przyjmujemy, że w jednym meczu grają osoby o zbliżonym poziomie, bo tak działa dobieranie graczy, ale to przybliżenie. W Master+ ta różnica bywa większa niż w niższych rangach.
+- **Ranga dotyczy wylosowanego gracza, nie wszystkich dziesięciu.** Przyjmujemy, że w jednym meczu grają osoby o zbliżonym poziomie, bo tak działa dobieranie graczy, ale to przybliżenie. Dotyczy to zwłaszcza Master+, gdzie jedna grupa obejmuje trzy listy (Master, Grandmaster i Challenger).
 - **Próbka jest niewielka.** Przy kilkuset meczach mediany są stabilne, ale różnice rzędu kilku setnych nie mają znaczenia. Komórki z mniej niż ${MIN_N} przypadkami pokazujemy jako „—”.
 - **To korelacje, nie przyczyny.** Gracz, który wygrywa, ma z reguły mniej zgonów i więcej obiektów, ale z samych liczb nie wynika, co było przyczyną, a co skutkiem.
 - **Używamy mediany, nie średniej**, żeby pojedyncze nietypowe gry nie przesuwały wyniku.

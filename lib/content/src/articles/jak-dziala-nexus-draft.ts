@@ -62,7 +62,11 @@ Przy wolnym miejscu w składzie sprawdzamy, jak każdy dostępny champion zmieni
 
 ## Wskaźniki w profilu gracza
 
-Profil gracza analizuje ostatnie mecze rankingowe pobrane z API Riot Games. Wskaźniki takie jak KDA, CS na minutę, udział w zabójstwach, Vision Score czy udział w obrażeniach porównujemy z orientacyjnymi wartościami dla twojej roli i rangi. Na ich podstawie liczymy między innymi ocenę od A do F, wskaźnik tiltu (wyniki po porażkach w porównaniu z wynikami po wygranych), krzywą mocy według długości gry oraz warunki zwycięstwa, czyli statystyki najbardziej różniące twoje wygrane od przegranych. Szczegółowe wyjaśnienie poszczególnych liczb znajdziesz w artykule [Jak czytać statystyki gracza](/poradnik/jak-czytac-statystyki).
+Profil gracza analizuje ostatnie mecze rankingowe pobrane z API Riot Games. Wskaźniki takie jak KDA, CS na minutę, udział w zabójstwach, Vision Score czy udział w obrażeniach porównujemy z wartościami odniesienia dla twojej roli i rangi. Są to wartości ustawione ręcznie na poziomie wymagającym, wyższym niż zmierzone mediany (opisujemy je w artykułach z danych, np. [CS na minutę według roli i rangi](/poradnik/cs-na-minute-normy-ranga)), więc traktuj je jako cel, a nie jako średnią rangi. Na ich podstawie liczymy między innymi ocenę od A do F, wskaźnik tiltu (wyniki po porażkach w porównaniu z wynikami po wygranych), krzywą mocy według długości gry oraz warunki zwycięstwa, czyli statystyki najbardziej różniące twoje wygrane od przegranych. Szczegółowe wyjaśnienie poszczególnych liczb znajdziesz w artykule [Jak czytać statystyki gracza](/poradnik/jak-czytac-statystyki).
+
+## Badania na własnych danych
+
+Oprócz algorytmów publikujemy wyniki własnych pomiarów. Pobieramy próbkę meczów rankingowych z oficjalnego API Riot Games, liczymy statystyki (mediany według roli i rangi, wygrane po zdobyciu obiektów, zgony a wygrana) i podajemy je razem z liczbą przypadków, marginesem błędu i ograniczeniami próbki. Wyniki znajdziesz w artykułach: [CS na minutę według roli i rangi](/poradnik/cs-na-minute-normy-ranga), [Vision Score według roli i rangi](/poradnik/vision-score-normy-ranga), [Ile zgonów to za dużo](/poradnik/zgony-a-wygrana-dane), [Smoki, Baron, wieże i pierwsza krew](/poradnik/obiekty-a-wygrana-dane) oraz [Jak długo trwają mecze i czy strona mapy ma znaczenie](/poradnik/dlugosc-meczow-i-strona-mapy). Skrypty, którymi zbieramy i liczymy dane, są częścią kodu Nexus Draft.
 
 ## Analiza AI
 
