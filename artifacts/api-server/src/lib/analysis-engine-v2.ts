@@ -74,7 +74,7 @@ interface RoleConfig {
   weights: Record<ComponentKey, number>;
 }
 
-interface DerivedMatch {
+export interface DerivedMatch {
   source: MatchDataV2;
   role: AnalysisRole;
   minutes: number;
@@ -174,7 +174,7 @@ function rating(score: number): string {
   return "Do poprawy";
 }
 
-function derive(match: MatchDataV2): DerivedMatch {
+export function derive(match: MatchDataV2): DerivedMatch {
   const role = roleOf(match.teamPosition);
   const config = ROLES[role];
   const minutes = Math.max(match.gameDuration / 60, 1);
