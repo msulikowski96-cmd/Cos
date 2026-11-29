@@ -37,7 +37,7 @@ const STYLE = `<style>
 </style>`;
 
 function layout(main: string, crumbs?: { href: string; label: string }[]) {
-  const nav = `<nav aria-label="Główne"><a href="/"><strong>${BRAND}</strong></a><a href="/">Statystyki graczy</a><a href="/draft">Analizator draftu</a><a href="/trener">Strefa trenera</a><a href="/optymalizator">Kalkulator buildu</a><a href="/poradnik">Poradnik</a></nav>`;
+  const nav = `<nav aria-label="Główne"><a href="/"><strong>${BRAND}</strong></a><a href="/">Statystyki graczy</a><a href="/draft">Analizator draftu</a><a href="/tier-lista">Tier lista</a><a href="/trener">Strefa trenera</a><a href="/optymalizator">Kalkulator buildu</a><a href="/poradnik">Poradnik</a></nav>`;
   const bc = crumbs?.length
     ? `<p style="font-size:13px;color:#a8b0bf"><a href="/">Start</a>${crumbs.map((c) => ` › <a href="${c.href}">${e(c.label)}</a>`).join("")}</p>`
     : "";
@@ -64,6 +64,7 @@ function home(): RouteMeta {
 <ul>
 <li><strong>Statystyki graczy</strong> — wpisz Riot ID i serwer, a zobaczysz rangę, historię meczów, mistrzostwo, pulę championów oraz autorskie wskaźniki: ocenę od A do F, wskaźnik tiltu, krzywą mocy, warunki zwycięstwa i porównanie z twoją rangą.</li>
 <li><strong><a href="/draft">Analizator draftu</a></strong> — ocena obu składów, szansa na wygraną z samego draftu, krzywa siły od 0 do 40 minuty, gotowy plan gry i podpowiedzi championów. Wczytuje też trwający mecz.</li>
+<li><strong><a href="/tier-lista">Tier lista</a></strong> — najsilniejsi championowie na każdej roli w bieżącym patchu, z naszych własnych meczów rankingowych EUW i EUNE.</li>
 <li><strong><a href="/trener">Strefa trenera</a></strong> — dla trenerów i analityków drużyn: forma i pule championów składu, scouting rywala, draft całej serii z zasadą fearless i meta lig zawodowych.</li>
 <li><strong><a href="/optymalizator">Kalkulator buildu</a></strong> — przedmioty, runy i czary dobrane do składu przeciwnika, z uzasadnieniem.</li>
 <li><strong>Analiza AI</strong> — raport trenera oparty na statystykach z twoich ostatnich meczów rankingowych.</li>
@@ -131,6 +132,41 @@ ${["jak-wygrac-draft", "kompozycje-druzyn", "counterpick-i-matchupy"].map((s) =>
     description:
       "Narzędzia dla trenerów drużyn League of Legends: forma i pule championów składu, scouting rywala z propozycjami banów, draft serii z fearless i meta LEC, LCK i Rift Legends.",
     bodyHtml: layout(body, [{ href: "/trener", label: "Strefa trenera" }]),
+  });
+}
+
+export interface TierPageData {
+  patch: string;
+  matches: number;
+  roles: { role: string; rows: { name: string; tier: string; winRate: number; pickRate: number; banRate: number; games: number }[] }[];
+}
+
+/** Tier lista dla robotów. Serwer podaje aktualne dane; bez nich strona ma sam opis metody. */
+export function tierListPage(data: TierPageData | null): RouteMeta {
+  const fmt = (x: number) => x.toFixed(1).replace(".", ",");
+  const tables = data?.roles.length
+    ? data.roles
+        .map(
+          (r) => `<h2>${e(r.role)}: najlepsi championowie na patchu ${e(data.patch)}</h2>
+<table><thead><tr><th>Champion</th><th>Tier</th><th>Win rate</th><th>Pick rate</th><th>Ban rate</th><th>Gier</th></tr></thead><tbody>${r.rows
+            .map((x) => `<tr><td>${e(x.name)}</td><td>${e(x.tier)}</td><td>${fmt(x.winRate)}%</td><td>${fmt(x.pickRate)}%</td><td>${fmt(x.banRate)}%</td><td>${x.games}</td></tr>`)
+            .join("")}</tbody></table>`,
+        )
+        .join("\n")
+    : `<p>Zbieramy mecze z bieżącego patcha${data ? ` (${data.patch}: ${data.matches} meczów)` : ""}. Listę publikujemy, gdy próbka jest wystarczająca.</p>`;
+  const body = `
+<h1>Tier lista LoL${data ? ` — patch ${e(data.patch)}` : ""}</h1>
+<p class="lead">Najsilniejsi championowie w solo queue na każdej roli, policzeni z naszych własnych meczów rankingowych z serwerów EUW i EUNE${data?.matches ? ` (${data.matches} meczów)` : ""}. Lista odświeża się sama w trakcie patcha.</p>
+${tables}
+<h2>Jak liczymy tier</h2>
+<p>Serwer na bieżąco pobiera mecze rankingowe Solo/Duo z oficjalnego API Riot Games, po równo z każdej rangi od Iron do Master+. Dla każdego championa na każdej roli liczymy win rate, pick rate (w ilu procentach meczów grał na tej roli) i ban rate. Tier wynika z win rate wygładzonego w stronę 50%: dokładamy 150 wirtualnych gier z wynikiem 50%, więc champion z małą liczbą gier nie trafi do S przez przypadek. Progi: S od 52,5%, A od 51%, B od 49,5%, C od 48%, niżej D. Championów z mniej niż 40 grami na roli nie pokazujemy. Przy każdym win rate podajemy też 95-procentowy przedział ufności — jeśli jest szeroki, wynik jest niepewny.</p>
+<p>Tier lista mówi, kto wygrywa częściej w danym patchu, a nie kim grać zawsze. Champion z tieru B, którego znasz, zwykle da ci więcej niż S, którym grasz pierwszy raz. Więcej o tym w poradniku <a href="/poradnik/jak-wspinac-sie-w-rankedach">Jak wspinać się w rankedach</a>.</p>
+<h2>Powiązane</h2>
+${["counterpick-i-matchupy", "jak-wygrac-draft"].map((s) => articleCard(ARTICLE_BY_SLUG[s]!)).join("")}`;
+  return meta("/tier-lista", {
+    title: pageTitle(data ? `Tier lista LoL patch ${data.patch}: najlepsi championowie` : "Tier lista LoL: najlepsi championowie"),
+    description: `Tier lista League of Legends${data ? ` na patch ${data.patch}` : ""}: win rate, pick rate i ban rate championów na każdej roli, z własnych meczów rankingowych EUW i EUNE.`,
+    bodyHtml: layout(body, [{ href: "/tier-lista", label: "Tier lista" }]),
   });
 }
 
@@ -219,6 +255,7 @@ export function renderRoute(rawPath: string): RouteMeta {
   if (path === "/") return home();
   if (path === "/draft") return draftPage();
   if (path === "/trener") return teamPage();
+  if (path === "/tier-lista") return tierListPage(null);
   if (path === "/optymalizator") return buildPage();
   if (path === "/poradnik") return hub();
   const art = path.match(/^\/poradnik\/([a-z0-9-]+)$/);
@@ -232,6 +269,7 @@ export function renderRoute(rawPath: string): RouteMeta {
     const kind = { profile: "statystyki gracza", live: "mecz na żywo", "ai-analysis": "analiza AI" }[prof[1] as "profile"];
     return dynamicPage(path, `${who} — ${kind} LoL`, `${who} (${prof[2]!.toUpperCase()}): ranga, historia meczów, mistrzostwo i wskaźniki gry w League of Legends.`);
   }
+  if (/^\/raport\/[A-Za-z0-9_-]+$/.test(path)) return dynamicPage(path, "Raport przed meczem", "Raport przed meczem League of Legends przygotowany w Strefie trenera.");
   if (/^\/(match|champion)\//.test(path)) return dynamicPage(path, "Szczegóły meczu LoL", "Szczegółowe statystyki meczu League of Legends.");
   if (["/auth", "/admin", "/promo"].includes(path))
     return dynamicPage(path, path === "/auth" ? "Logowanie" : BRAND, "Darmowe narzędzia i poradniki dla graczy League of Legends.");
@@ -247,6 +285,7 @@ export function sitemapXml(): string {
     { loc: "/", priority: "1.0", changefreq: "weekly" },
     { loc: "/draft", priority: "0.9", changefreq: "weekly" },
     { loc: "/trener", priority: "0.8", changefreq: "weekly" },
+    { loc: "/tier-lista", priority: "0.9", changefreq: "daily" },
     { loc: "/optymalizator", priority: "0.7", changefreq: "monthly" },
     { loc: "/poradnik", priority: "0.9", changefreq: "weekly" },
     ...ARTICLES.map((a) => ({ loc: `/poradnik/${a.slug}`, lastmod: a.updated, priority: "0.8", changefreq: "monthly" })),

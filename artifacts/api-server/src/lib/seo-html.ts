@@ -1,12 +1,12 @@
-import { renderRoute, escapeHtml as esc } from "@workspace/content";
+import { renderRoute, escapeHtml as esc, type RouteMeta } from "@workspace/content";
 
 /**
  * Wstawia do szablonu index.html meta-dane i treść właściwe dla danego adresu.
  * Dzięki temu robot (Google, AdSense) już w pierwszej odpowiedzi dostaje inny tytuł, opis
  * i pełny tekst dla każdej podstrony, zamiast tej samej powłoki aplikacji.
  */
-export function renderIndexHtml(template: string, path: string): { status: number; html: string } {
-  const m = renderRoute(path);
+export function renderIndexHtml(template: string, path: string, override?: RouteMeta): { status: number; html: string } {
+  const m = override ?? renderRoute(path);
   const title = esc(m.title);
   const desc = esc(m.description);
   const url = esc(m.canonical);
