@@ -2,7 +2,7 @@
 // Ta sama treść trafia do aplikacji (React) i do HTML generowanego na serwerze.
 
 export interface Doc {
-  path: "/about" | "/privacy" | "/terms";
+  path: "/about" | "/privacy" | "/terms" | "/optymalizator";
   title: string;
   description: string;
   updated: string;
@@ -173,6 +173,51 @@ Zmiany Regulaminu publikujemy na tej stronie. Wchodzą w życie z chwilą publik
 ## 10. Kontakt
 
 Pytania dotyczące Regulaminu prosimy kierować na adres **${EMAIL}**.
+`,
+};
+
+export const OPTIMIZER: Doc = {
+  path: "/optymalizator",
+  title: "Optymalizator buildu i run",
+  description:
+    "Wybierz championa i skład przeciwników, a AI dobierze runy, czary przywoływacza i build pod ten matchup — z uzasadnieniem każdego wyboru.",
+  updated: "2026-11-29",
+  lead:
+    "Optymalizator dobiera runy, czary przywoływacza i przedmioty do konkretnego matchupu. Wybierasz swojego championa, linię i przeciwników, a AI przygotowuje gotowy plan z uzasadnieniem każdego wyboru.",
+  body: `
+## Jak z niego korzystać
+
+1. Wybierz swojego championa i linię, na której zagrasz.
+2. Dodaj przeciwników — co najmniej jednego, a im więcej, tym trafniejsza rekomendacja. Najważniejsze jest, żeby wskazać przeciwników, którzy realnie zagrażają twojej postaci.
+3. Opcjonalnie dodaj sojuszników. Pomagają w sytuacjach, w których skład drużyny zmienia wybór, na przykład gdy ktoś z twojej strony już daje leczenie albo kontrolę tłumu.
+4. Kliknij „Wygeneruj build” i poczekaj kilkanaście sekund na wynik.
+
+## Co dostajesz w wyniku
+
+- **Czary przywoływacza** — główny i drugi, z krótkim powodem wyboru.
+- **Runy** — ścieżka główna z runą kluczową i trzema runami, ścieżka poboczna oraz fragmenty, z uzasadnieniem całego zestawu.
+- **Buty** i uzasadnienie, dlaczego akurat te.
+- **Build główny** — przedmioty w kolejności zakupu, każdy z opisem, po co go kupujesz w tym matchupie.
+- **Przedmioty sytuacyjne** na wypadek, gdy gra potoczy się inaczej, niż zakładano.
+- **Wskazówki na linię**, **moment największej siły** championa oraz **warunek zwycięstwa**, czyli jedno zdanie o tym, jak wygrać ten konkretny pojedynek.
+
+## Jak czytać rekomendacje
+
+Najważniejsza jest część z uzasadnieniami. Build bez powodu to tylko lista przedmiotów, a z powodem uczy cię, jak myśleć o matchupie. Jeśli przeciwnik ma dużo obrażeń magicznych, a w buildzie pojawia się odporność na magię, wiesz, dlaczego. Gdy gra potoczy się inaczej, na przykład twój przeciwnik z linii zacznie przegrywać, a zagrozi ci ktoś inny, sięgnij po przedmioty sytuacyjne zamiast trzymać się pierwotnego planu.
+
+Traktuj wynik jako punkt wyjścia. AI może się mylić, a gra zmienia się z każdym patchem: nazwy przedmiotów, ich ceny i działanie bywają inne, niż w danych, na których oparto rekomendację. Przed zakupem sprawdź opis przedmiotu w sklepie w grze.
+
+## Czym różni się od zakładki Build w profilu
+
+W profilu każdego gracza znajdziesz zakładkę **Build** z kalkulatorem, który działa algorytmicznie, bez AI i bez limitu. Analizuje skład przeciwnika (rodzaj obrażeń, leczenie, wytrzymałość) i dobiera przedmioty według stałych reguł. Optymalizator na tej stronie jest bardziej szczegółowy, bo uwzględnia też runy, czary i sojuszników, ale korzysta z AI, więc wymaga darmowego konta i ma dzienny limit użyć.
+
+## Konto i limity
+
+Do wygenerowania buildu potrzebne jest darmowe konto. Liczba użyć na dobę jest ograniczona, żeby utrzymać koszty narzędzia na rozsądnym poziomie. Przeglądanie strony i wybór championów nie wymagają logowania.
+
+## Zanim zaczniesz
+
+Dobry build to dopiero część przygotowania. Zanim wybierzesz championa, warto przemyśleć cały draft: przeczytaj [Jak wygrać draft](/poradnik/jak-wygrac-draft) i [Counterpick i matchupy](/poradnik/counterpick-i-matchupy). A jeśli chcesz sprawdzić, jak wypadasz na wybranym championie, wpisz swój Riot ID na [stronie głównej](/) i zajrzyj do zakładki „Analiza” w profilu.
 `,
 };
 

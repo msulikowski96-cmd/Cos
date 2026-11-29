@@ -23,7 +23,7 @@ export function ArticleCard({ a }: { a: Article }) {
 export default function ArticlePage() {
   const { slug } = useParams<{ slug: string }>();
   const a = ARTICLE_BY_SLUG[slug ?? ""];
-  usePageTitle(a?.title);
+  usePageTitle(a?.seoTitle);
   const rendered = useMemo(() => (a ? articleHtml(a) : null), [a]);
   if (!a || !rendered) return <NotFound />;
   const related = a.related.map((s) => ARTICLE_BY_SLUG[s]).filter(Boolean) as Article[];
@@ -62,7 +62,7 @@ export default function ArticlePage() {
         </Link>
       )}
 
-      <AdBanner slot="2167950293" format="auto" className="mt-10" />
+      <AdBanner contentPage slot="2167950293" format="auto" className="mt-10" />
 
       {related.length > 0 && (
         <section className="mt-10">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARTICLES, ARTICLE_BY_SLUG, DOCS, renderRoute, sitemapXml, wordCount, renderMarkup } from "./index";
+import { ARTICLES, ARTICLE_BY_SLUG, DOCS, OPTIMIZER, MAX_TITLE, pageTitle, renderRoute, sitemapXml, wordCount, renderMarkup } from "./index";
 
 describe("poradniki", () => {
   it("każdy artykuł jest obszerny i ma unikalny slug", () => {
@@ -12,7 +12,7 @@ describe("poradniki", () => {
 
   it("linki wewnętrzne i powiązane artykuły prowadzą do istniejących stron", () => {
     const known = new Set(["/", "/draft", "/optymalizator", "/poradnik", ...DOCS.map((d) => d.path), ...ARTICLES.map((a) => `/poradnik/${a.slug}`)]);
-    for (const src of [...ARTICLES.map((a) => a.body), ...DOCS.map((d) => d.body)]) {
+    for (const src of [...ARTICLES.map((a) => a.body), ...DOCS.map((d) => d.body), OPTIMIZER.body]) {
       for (const [, href] of src.matchAll(/\]\((\/[^)]*)\)/g)) expect(known.has(href!), href).toBe(true);
     }
     for (const a of ARTICLES) for (const r of a.related) expect(ARTICLE_BY_SLUG[r], `${a.slug} → ${r}`).toBeTruthy();
@@ -33,6 +33,7 @@ describe("renderRoute", () => {
   it("strony z treścią mają unikalne tytuły, opisy i dużo tekstu w HTML", () => {
     const paths = ["/", "/draft", "/optymalizator", "/poradnik", ...ARTICLES.map((a) => `/poradnik/${a.slug}`), ...DOCS.map((d) => d.path)];
     const metas = paths.map(renderRoute);
+    for (const [i, m] of metas.entries()) expect(m.title.length, `${paths[i]}: „${m.title}”`).toBeLessThanOrEqual(MAX_TITLE);
     expect(new Set(metas.map((m) => m.title)).size).toBe(paths.length);
     expect(new Set(metas.map((m) => m.description)).size).toBe(paths.length);
     for (const [i, m] of metas.entries()) {
@@ -40,6 +41,26 @@ describe("renderRoute", () => {
       expect(m.robots).toMatch(/^index/);
       const words = m.bodyHtml.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
       expect(words, paths[i]).toBeGreaterThan(250);
+    }
+  });
+
+  it("tytuł dostaje markę tylko wtedy, gdy mieści się w limicie", () => {
+    expect(pageTitle("Krótki")).toBe("Krótki | Nexus Draft");
+    const long = "x".repeat(MAX_TITLE - 5);
+    expect(pageTitle(long)).toBe(long);
+  });
+
+  it("optymalizator opisuje to samo narzędzie, które widać na stronie", () => {
+    const m = renderRoute("/optymalizator");
+    expect(m.title).toContain("Optymalizator");
+    expect(m.bodyHtml).toContain("Wygeneruj build");
+    expect(m.bodyHtml).toContain("wymaga darmowego konta");
+    expect(m.bodyHtml).not.toContain("Kalkulator buildu League of Legends");
+  });
+
+  it("w kodzie HTML jest dokładnie jeden nagłówek H1", () => {
+    for (const p of ["/", "/draft", "/optymalizator", "/poradnik", "/poradnik/jak-wygrac-draft", "/about"]) {
+      expect(renderRoute(p).bodyHtml.match(/<h1[ >]/g), p).toHaveLength(1);
     }
   });
 

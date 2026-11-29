@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "jak-dziala-nexus-draft",
   title: "Jak działa Nexus Draft: metodologia oceny draftu i statystyk",
+  seoTitle: "Jak działa Nexus Draft: metodologia analiz",
   description:
     "Skąd biorą się oceny składów, szansa na wygraną, krzywa siły i wskaźniki w profilu gracza. Opis danych, algorytmów i ich ograniczeń.",
   category: "Nexus Draft",

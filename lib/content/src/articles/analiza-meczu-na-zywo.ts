@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "analiza-meczu-na-zywo",
   title: "Jak wykorzystać ekran ładowania: analiza meczu na żywo w 60 sekund",
+  seoTitle: "Analiza meczu na ekranie ładowania w LoL",
   description:
     "Co sprawdzić na ekranie ładowania w League of Legends: rangi i forma przeciwników, ich główne championy, plan składu i warunki zwycięstwa obu drużyn.",
   category: "Ranked",

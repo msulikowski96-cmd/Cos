@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "power-spiki-krzywa-sily",
   title: "Power spiki i krzywa siły: kiedy twoja drużyna powinna walczyć",
+  seoTitle: "Power spiki i krzywa siły w LoL",
   description:
     "Czym są power spiki w League of Legends, jak czytać krzywą siły drużyny i jak zamienić przewagę czasową w obiektywy. Wczesna, środkowa i późna faza gry.",
   category: "Rozgrywka",

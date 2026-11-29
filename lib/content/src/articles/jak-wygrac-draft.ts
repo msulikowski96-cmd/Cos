@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "jak-wygrac-draft",
   title: "Jak wygrać draft w League of Legends — kompletny poradnik",
+  seoTitle: "Jak wygrać draft w LoL — kompletny poradnik",
   description:
     "Bany, kolejność picków, blind pick, counterpick i flex. Praktyczny poradnik draftu w LoL: jak ułożyć skład, który wygrywa grę jeszcze przed ekranem ładowania.",
   category: "Draft",

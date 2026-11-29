@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Search, X, Sparkles, Zap, Shield, Sword, Target, Loader2, Trophy } from "lucide-react";
 import { getDDBase } from "@/lib/constants";
+import { OPTIMIZER, renderMarkup } from "@workspace/content";
 import { usePageTitle } from "@/lib/usePageTitle";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -159,7 +160,8 @@ const RUNE_PATH_COLOR: Record<string, string> = {
 };
 
 export default function OptimizerPage() {
-  usePageTitle("Optymalizator Build & Run | Nexus Draft");
+  usePageTitle(`${OPTIMIZER.title} LoL`);
+  const info = useMemo(() => renderMarkup(OPTIMIZER.body).html, []);
 
   const [champions, setChampions] = useState<ChampEntry[]>([]);
   const [myChamp, setMyChamp] = useState<string | null>(null);
@@ -264,10 +266,10 @@ export default function OptimizerPage() {
         <div className="text-center mb-8">
           <h1 className="text-4xl md:text-5xl font-black tracking-tight mb-2" style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>
             <Sparkles className="w-8 h-8 inline-block mr-2 text-primary" />
-            Optymalizator Build & Runy
+            {OPTIMIZER.title}
           </h1>
           <p className="text-muted-foreground text-sm md:text-base">
-            Wybierz swojego bohatera + skład wroga. AI wygeneruje runy, sumony i pełny build dopasowany do tego konkretnego matchupa.
+            {OPTIMIZER.lead}
           </p>
         </div>
 
@@ -367,6 +369,9 @@ export default function OptimizerPage() {
             <p className="text-xs">Im więcej wrogów wybierzesz, tym lepsza rekomendacja. Sojusznicy są opcjonalni, ale poprawiają wybór runy/sumonów (np. heal vs heal).</p>
           </div>
         )}
+
+        {/* Opis narzędzia — ten sam tekst dostaje robot wyszukiwarki, więc strona nie jest samym formularzem. */}
+        <section className="prose-custom mx-auto mt-10 max-w-3xl border-t border-border pt-8" aria-label="O optymalizatorze" dangerouslySetInnerHTML={{ __html: info }} />
       </div>
 
       <AnimatePresence>

@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "jak-czytac-statystyki",
   title: "Jak czytać statystyki gracza LoL: KDA, CS/min, KP, wizja i obrażenia",
+  seoTitle: "Jak czytać statystyki gracza LoL: KDA, CS, KP",
   description:
     "Co naprawdę mówią KDA, CS na minutę, udział w zabójstwach, Vision Score i udział w obrażeniach. Normy dla ról i rang oraz typowe pułapki w interpretacji.",
   category: "Statystyki",

@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "obiektywy-i-makro",
   title: "Obiektywy i makro w LoL: smoki, Baron, wieże i priorytety na mapie",
+  seoTitle: "Obiektywy i makro w LoL: smoki, Baron, wieże",
   description:
     "Jak podejmować decyzje makro w League of Legends: które obiektywy brać, kiedy je oddawać, jak przygotować wizję i jak zamieniać zabójstwa w wieże.",
   category: "Rozgrywka",

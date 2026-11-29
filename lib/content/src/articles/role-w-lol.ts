@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "role-w-lol",
   title: "Role w League of Legends: obowiązki topa, junglera, mida, ADC i supporta",
+  seoTitle: "Role w LoL: top, jungle, mid, ADC, support",
   description:
     "Co należy do każdej roli w LoL na każdym etapie gry: top, jungle, mid, ADC i support. Zadania, typowe statystyki i najczęstsze błędy na każdej pozycji.",
   category: "Rozgrywka",

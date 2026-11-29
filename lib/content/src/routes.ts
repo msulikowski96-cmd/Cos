@@ -2,7 +2,8 @@
 // i pełną treść już w pierwszej odpowiedzi serwera — bez czekania na JavaScript.
 // Po załadowaniu aplikacja React podmienia tę treść na interaktywną wersję.
 import { ARTICLES, ARTICLE_BY_SLUG, readingMinutes, CONTACT_EMAIL } from "./list";
-import { DOCS, type Doc } from "./docs";
+import { DOCS, OPTIMIZER, type Doc } from "./docs";
+import { HOME_TITLE, pageTitle } from "./title";
 import { escapeHtml as e, inline, renderMarkup } from "./markup";
 import type { Article } from "./types";
 
@@ -74,7 +75,7 @@ function home(): RouteMeta {
 ${ARTICLES.slice(0, 6).map(articleCard).join("")}
 <p><a href="/poradnik">Wszystkie poradniki →</a></p>`;
   return meta("/", {
-    title: `${BRAND} — statystyki graczy i analiza draftu League of Legends`,
+    title: HOME_TITLE,
     description:
       "Darmowe statystyki graczy LoL i analiza draftu po polsku: ranga, historia meczów, wskaźniki gry, szansa na wygraną z draftu, kalkulator buildu i poradniki.",
     bodyHtml: layout(body),
@@ -101,7 +102,7 @@ function draftPage(): RouteMeta {
 <h2>Poradniki o drafcie</h2>
 ${["jak-wygrac-draft", "kompozycje-druzyn", "power-spiki-krzywa-sily", "counterpick-i-matchupy"].map((s) => articleCard(ARTICLE_BY_SLUG[s]!)).join("")}`;
   return meta("/draft", {
-    title: `Analizator draftu LoL — szansa na wygraną, krzywa siły i plan gry | ${BRAND}`,
+    title: pageTitle("Analizator draftu LoL: szansa na wygraną"),
     description:
       "Oceń draft League of Legends przed meczem: szansa na wygraną z draftu, krzywa siły, kompozycja drużyny, plan gry i podpowiedzi championów. Wczytuje też mecz na żywo.",
     bodyHtml: layout(body, [{ href: "/draft", label: "Analizator draftu" }]),
@@ -109,21 +110,13 @@ ${["jak-wygrac-draft", "kompozycje-druzyn", "power-spiki-krzywa-sily", "counterp
 }
 
 function buildPage(): RouteMeta {
-  const body = `
-<h1>Kalkulator buildu League of Legends</h1>
-<p class="lead">Wybierz swojego championa i przeciwników, a kalkulator dobierze buty, kolejność przedmiotów, przedmioty sytuacyjne, runy i czary przywoływacza pod ten konkretny skład.</p>
-<h2>Jak działa kalkulator</h2>
-<p>Kalkulator analizuje skład przeciwnika: ile ma obrażeń fizycznych i magicznych, ile postaci wytrzymałych, ile leczenia i kontroli tłumu. Na tej podstawie wybiera przedmioty, które najlepiej odpowiadają na zagrożenia, i krótko uzasadnia każdy wybór — na przykład przedmiot z głębokimi ranami przeciwko drużynie z dużym leczeniem albo buty z pancerzem przeciwko składowi z wieloma postaciami zadającymi obrażenia fizyczne.</p>
-<h2>Co dostajesz w wyniku</h2>
-<ul><li><strong>Buty</strong> dobrane do głównego zagrożenia w składzie przeciwnika.</li><li><strong>Kolejność buildu</strong> — trzy główne przedmioty z krótkim opisem, po co je kupujesz, oraz łączny koszt.</li><li><strong>Przedmioty sytuacyjne</strong> na wypadek, gdy przeciwnik zacznie dominować grę.</li><li><strong>Runy i czary przywoływacza</strong> pasujące do twojej roli i stylu championa.</li><li><strong>Analizę składu wroga</strong> — poziom zagrożenia obrażeniami fizycznymi i magicznymi, liczbę tanków i postaci łatwych do zabicia.</li></ul>
-<p>Build możesz skopiować jednym kliknięciem i wkleić znajomym z drużyny. Pamiętaj, że to punkt wyjścia: jeśli w trakcie gry jeden przeciwnik wyraźnie odskoczy, warto wcześniej kupić przedmiot defensywny przeciwko niemu.</p>
-<h2>Kiedy warto zmienić build</h2>
-<ul><li>Gdy przeciwnik ma wyraźną przewagę jednego rodzaju obrażeń.</li><li>Gdy w składzie wroga jest kilka postaci z leczeniem lub tarczami.</li><li>Gdy jeden przeciwnik dominuje grę i trzeba przetrwać jego wejście.</li></ul>
-<p>Kalkulator jest też dostępny w profilu każdego gracza, w zakładce Build. Więcej o tym, jak dopasować grę do składu przeciwnika, przeczytasz w artykule <a href="/poradnik/counterpick-i-matchupy">Counterpick i matchupy</a>.</p>`;
+  const { html } = renderMarkup(OPTIMIZER.body);
+  const body = `<h1>${e(OPTIMIZER.title)}</h1><p class="lead">${inline(OPTIMIZER.lead ?? "")}</p>${html}
+<h2>Powiązane poradniki</h2>${["counterpick-i-matchupy", "jak-wygrac-draft"].map((s) => articleCard(ARTICLE_BY_SLUG[s]!)).join("")}`;
   return meta("/optymalizator", {
-    title: `Kalkulator buildu LoL — przedmioty i runy pod przeciwników | ${BRAND}`,
-    description: "Dobierz przedmioty, runy i czary w League of Legends pod konkretny skład przeciwnika. Kalkulator buildu z uzasadnieniem każdego wyboru.",
-    bodyHtml: layout(body, [{ href: "/optymalizator", label: "Kalkulator buildu" }]),
+    title: pageTitle(`${OPTIMIZER.title} LoL`),
+    description: OPTIMIZER.description,
+    bodyHtml: layout(body, [{ href: "/optymalizator", label: OPTIMIZER.title }]),
   });
 }
 
@@ -134,7 +127,7 @@ function hub(): RouteMeta {
 <p class="lead">Autorskie poradniki po polsku: jak wygrywać draft, rozumieć kompozycje drużyn, czytać statystyki, podejmować decyzje makro i nie dać się tiltowi. Każdy artykuł łączy wiedzę o grze z narzędziami ${BRAND}.</p>
 ${cats.map((c) => `<h2>${e(c)}</h2>${ARTICLES.filter((a) => a.category === c).map(articleCard).join("")}`).join("")}`;
   return meta("/poradnik", {
-    title: `Poradnik League of Legends — draft, statystyki, makro i ranked | ${BRAND}`,
+    title: pageTitle("Poradnik LoL: draft, makro i ranked"),
     description: "Poradniki LoL po polsku: draft i kompozycje drużyn, power spiki, counterpick, obiektywy i makro, statystyki graczy, tilt i wspinanie się w rankedach.",
     bodyHtml: layout(body, [{ href: "/poradnik", label: "Poradnik" }]),
   });
@@ -154,7 +147,7 @@ ${a.cta ? `<p><a href="${a.cta.href}"><strong>${e(a.cta.label)} →</strong></a>
 <h2>Czytaj dalej</h2>
 ${related.map(articleCard).join("")}`;
   return meta(`/poradnik/${a.slug}`, {
-    title: `${a.title} | ${BRAND}`,
+    title: pageTitle(a.seoTitle),
     description: a.description,
     ogType: "article",
     bodyHtml: layout(body, [
@@ -179,13 +172,13 @@ ${related.map(articleCard).join("")}`;
 function docPage(d: Doc): RouteMeta {
   const { html } = renderMarkup(d.body);
   const body = `<h1>${e(d.title)}</h1><p style="font-size:13px;color:#a8b0bf">Ostatnia aktualizacja: ${e(d.updated)}</p>${d.lead ? `<p class="lead">${inline(d.lead)}</p>` : ""}${html}`;
-  return meta(d.path, { title: `${d.title} | ${BRAND}`, description: d.description, bodyHtml: layout(body, [{ href: d.path, label: d.title }]) });
+  return meta(d.path, { title: pageTitle(d.title), description: d.description, bodyHtml: layout(body, [{ href: d.path, label: d.title }]) });
 }
 
 /** Strony z danymi konkretnego gracza: bez stałej treści, więc nie indeksujemy ich. */
 function dynamicPage(path: string, title: string, what: string): RouteMeta {
   const body = `<h1>${e(title)}</h1><p class="lead">${e(what)}</p><p>Dane wczytują się z oficjalnego API Riot Games po otwarciu strony. Jeśli widzisz ten tekst, włącz JavaScript w przeglądarce.</p><p>Zobacz też: <a href="/poradnik/jak-czytac-statystyki">Jak czytać statystyki gracza</a>.</p>`;
-  return meta(path, { title: `${title} | ${BRAND}`, description: what, robots: NOINDEX, bodyHtml: layout(body) });
+  return meta(path, { title: pageTitle(title), description: what, robots: NOINDEX, bodyHtml: layout(body) });
 }
 
 const dec = (s: string) => {
