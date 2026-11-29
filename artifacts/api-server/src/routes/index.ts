@@ -10,6 +10,7 @@ import aiCoachRouter from "./ai-coach";
 import cardRouter from "./card";
 import adminRouter from "./admin";
 import draftRouter from "./draft";
+import teamRouter from "./team";
 import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -27,6 +28,9 @@ router.use("/summoner", analysisRouter);
 
 // Nexus Draft: analiza draftu publiczna, trener AI sam sprawdza logowanie i limit.
 router.use("/draft", draftRouter);
+
+// Strefa trenera: meta pro publiczna; gracze i zapis przestrzeni same wymagają logowania.
+router.use("/team", teamRouter);
 
 // All other API requires authentication
 router.use(requireAuth);

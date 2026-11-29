@@ -11,7 +11,7 @@ describe("poradniki", () => {
   });
 
   it("linki wewnętrzne i powiązane artykuły prowadzą do istniejących stron", () => {
-    const known = new Set(["/", "/draft", "/optymalizator", "/poradnik", ...DOCS.map((d) => d.path), ...ARTICLES.map((a) => `/poradnik/${a.slug}`)]);
+    const known = new Set(["/", "/draft", "/trener", "/optymalizator", "/poradnik", ...DOCS.map((d) => d.path), ...ARTICLES.map((a) => `/poradnik/${a.slug}`)]);
     for (const src of [...ARTICLES.map((a) => a.body), ...DOCS.map((d) => d.body), OPTIMIZER.body]) {
       for (const [, href] of src.matchAll(/\]\((\/[^)]*)\)/g)) expect(known.has(href!), href).toBe(true);
     }
@@ -31,7 +31,7 @@ describe("poradniki", () => {
 
 describe("renderRoute", () => {
   it("strony z treścią mają unikalne tytuły, opisy i dużo tekstu w HTML", () => {
-    const paths = ["/", "/draft", "/optymalizator", "/poradnik", ...ARTICLES.map((a) => `/poradnik/${a.slug}`), ...DOCS.map((d) => d.path)];
+    const paths = ["/", "/draft", "/trener", "/optymalizator", "/poradnik", ...ARTICLES.map((a) => `/poradnik/${a.slug}`), ...DOCS.map((d) => d.path)];
     const metas = paths.map(renderRoute);
     for (const [i, m] of metas.entries()) expect(m.title.length, `${paths[i]}: „${m.title}”`).toBeLessThanOrEqual(MAX_TITLE);
     expect(new Set(metas.map((m) => m.title)).size).toBe(paths.length);

@@ -25,6 +25,7 @@ const Optimizer = lazy(() => import("@/pages/optimizer"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const AuthPage = lazy(() => import("@/pages/auth"));
 const DraftPage = lazy(() => import("@/draft/DraftPage"));
+const TeamPage = lazy(() => import("@/team/TeamPage"));
 const AdminPage = lazy(() => import("@/pages/admin"));
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -100,6 +101,7 @@ function Router() {
         <Route path="/ai-analysis/:region/:gameName/:tagLine" component={AiAnalysis} />
         <Route path="/optymalizator" component={Optimizer} />
         <Route path="/draft" component={DraftPage} />
+        <Route path="/trener" component={TeamPage} />
 
         {/* Protected (requires login) */}
         <Route path="/admin">{() => <Protected component={AdminPage} />}</Route>
