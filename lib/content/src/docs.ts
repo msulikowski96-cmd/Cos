@@ -30,6 +30,7 @@ Większość serwisów ze statystykami pokazuje liczby. My staramy się pokazać
 - **Kalkulator buildu** — dobiera przedmioty, runy i czary pod konkretny skład przeciwnika, z uzasadnieniem każdego wyboru.
 - **Analiza AI** — raport trenera przygotowany na podstawie policzonych statystyk.
 - **Poradniki** — autorskie artykuły o drafcie, kompozycjach, makro, statystykach i mentalności. [Przejdź do poradników](/poradnik).
+- **Badania na danych** — własne pomiary z prawdziwych meczów rankingowych (CS na minutę, wizja, zgony, obiekty) z opisem metody i marginesem błędu, np. [CS na minutę według roli i rangi](/poradnik/cs-na-minute-normy-ranga).
 
 ## Skąd bierzemy dane
 

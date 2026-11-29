@@ -25,7 +25,7 @@ Kilka sekund na ekranie ładowania wystarczy, żeby zobaczyć, kto jest groźny.
 ## Faza linii
 
 ### 4. Farma to podstawa
-Każdy stwór to złoto. Zanim zaczniesz szukać zabójstw, upewnij się, że twoje CS na minutę jest na poziomie twojej rangi lub wyższe. Dziesięć stworów to mniej więcej tyle złota, co jedno zabójstwo, a zdobywa się je bez ryzyka.
+Każdy stwór to złoto, które zdobywa się bez ryzyka śmierci. Zanim zaczniesz szukać zabójstw, upewnij się, że twoje CS na minutę jest na poziomie twojej rangi lub wyższe. Konkretne wartości dla każdej roli i rangi podajemy w artykule [CS na minutę według roli i rangi](/poradnik/cs-na-minute-normy-ranga).
 
 ### 5. Mniej zgonów, więcej wpływu
 Każdy zgon to stracony czas na mapie, złoto dla przeciwnika i często stracony obiektyw. Najprostszy sposób na lepsze wyniki to unikanie zgonów, które niczego nie dają: gonienia przeciwnika pod jego wieżę, farmienia bez wizji przy przegranej linii czy wchodzenia samemu do dżungli wroga.
