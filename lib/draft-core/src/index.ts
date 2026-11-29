@@ -5,3 +5,4 @@ export * from "./analysis";
 export * from "./live";
 export * from "./coach";
 export * from "./share";
+export * from "./team";

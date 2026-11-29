@@ -1,10 +1,11 @@
 import { Link, useLocation } from "wouter";
-import { Swords, Users, Wrench, Shield, LogOut, BookOpen } from "lucide-react";
+import { Swords, Users, Wrench, Shield, LogOut, BookOpen, ClipboardList } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
 const NAV = [
   { href: "/", label: "Gracze", Icon: Users, match: (p: string) => p === "/" || /^\/(profile|champion|match|live|ai-analysis)\//.test(p) },
   { href: "/draft", label: "Draft", Icon: Swords, match: (p: string) => p.startsWith("/draft") },
+  { href: "/trener", label: "Trener", Icon: ClipboardList, match: (p: string) => p.startsWith("/trener") },
   { href: "/optymalizator", label: "Build", Icon: Wrench, match: (p: string) => p.startsWith("/optymalizator") },
   { href: "/poradnik", label: "Poradnik", Icon: BookOpen, match: (p: string) => p.startsWith("/poradnik") },
 ];

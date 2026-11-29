@@ -37,7 +37,7 @@ const STYLE = `<style>
 </style>`;
 
 function layout(main: string, crumbs?: { href: string; label: string }[]) {
-  const nav = `<nav aria-label="Główne"><a href="/"><strong>${BRAND}</strong></a><a href="/">Statystyki graczy</a><a href="/draft">Analizator draftu</a><a href="/optymalizator">Kalkulator buildu</a><a href="/poradnik">Poradnik</a></nav>`;
+  const nav = `<nav aria-label="Główne"><a href="/"><strong>${BRAND}</strong></a><a href="/">Statystyki graczy</a><a href="/draft">Analizator draftu</a><a href="/trener">Strefa trenera</a><a href="/optymalizator">Kalkulator buildu</a><a href="/poradnik">Poradnik</a></nav>`;
   const bc = crumbs?.length
     ? `<p style="font-size:13px;color:#a8b0bf"><a href="/">Start</a>${crumbs.map((c) => ` › <a href="${c.href}">${e(c.label)}</a>`).join("")}</p>`
     : "";
@@ -64,6 +64,7 @@ function home(): RouteMeta {
 <ul>
 <li><strong>Statystyki graczy</strong> — wpisz Riot ID i serwer, a zobaczysz rangę, historię meczów, mistrzostwo, pulę championów oraz autorskie wskaźniki: ocenę od A do F, wskaźnik tiltu, krzywą mocy, warunki zwycięstwa i porównanie z twoją rangą.</li>
 <li><strong><a href="/draft">Analizator draftu</a></strong> — ocena obu składów, szansa na wygraną z samego draftu, krzywa siły od 0 do 40 minuty, gotowy plan gry i podpowiedzi championów. Wczytuje też trwający mecz.</li>
+<li><strong><a href="/trener">Strefa trenera</a></strong> — dla trenerów i analityków drużyn: forma i pule championów składu, scouting rywala, draft całej serii z zasadą fearless i meta lig zawodowych.</li>
 <li><strong><a href="/optymalizator">Kalkulator buildu</a></strong> — przedmioty, runy i czary dobrane do składu przeciwnika, z uzasadnieniem.</li>
 <li><strong>Analiza AI</strong> — raport trenera oparty na statystykach z twoich ostatnich meczów rankingowych.</li>
 <li><strong><a href="/poradnik">Poradniki</a></strong> — artykuły o drafcie, kompozycjach, makro, statystykach i mentalności.</li>
@@ -106,6 +107,30 @@ ${["jak-wygrac-draft", "kompozycje-druzyn", "power-spiki-krzywa-sily", "counterp
     description:
       "Oceń draft League of Legends przed meczem: szansa na wygraną z draftu, krzywa siły, kompozycja drużyny, plan gry i podpowiedzi championów. Wczytuje też mecz na żywo.",
     bodyHtml: layout(body, [{ href: "/draft", label: "Analizator draftu" }]),
+  });
+}
+
+function teamPage(): RouteMeta {
+  const body = `
+<h1>Strefa trenera League of Legends</h1>
+<p class="lead">Narzędzia dla trenerów i analityków drużyn: forma i pule championów twoich zawodników, scouting rywala, draft całej serii z zasadą fearless oraz meta lig zawodowych, od LEC i LCK po Rift Legends.</p>
+<h2>Skład drużyny</h2>
+<p>Dodajesz zawodników po Riot ID i przypisujesz im role. Dla każdego pobieramy ostatnie 20 gier rankingowych z oficjalnego API Riot Games i pokazujemy rangę, formę z ostatnich dziesięciu gier, KDA, CS na minutę, udział w zabójstwach i obrażenia na minutę. Widać też, na której roli gracz faktycznie grał ostatnio, a jeśli różni się ona od roli w składzie, dostajesz ostrzeżenie. Pula drużyny zbiera championów według ról, więc od razu widać, gdzie wystarczą dwa bany, żeby odebrać zawodnikowi komfortowe postacie.</p>
+<h2>Scouting rywala</h2>
+<p>Rywala opisujesz na dwa sposoby: kontami jego zawodników w solo queue albo drużyną z ligi zawodowej. Z solo queue liczymy, kim rywale grają najwięcej, z jakim skutkiem i jak niedawno, oraz oznaczamy nowe picki, czyli postacie z ostatnich dwóch tygodni, którymi gracz wcześniej prawie nie grał. Z tych danych powstają propozycje banów: wyżej trafia champion grany często, skutecznie i świeżo, a jedna wygrana gra nie przebija stałej puli, bo win rate wygładzamy w stronę 50%. Dla drużyn z lig zawodowych pokazujemy picki według ról, bany drużyny, bany przeciwko niej i ostatnie mecze.</p>
+<h2>Draft serii z fearless</h2>
+<p>Planer rozpisuje serię Bo1, Bo3 albo Bo5 gra po grze: strona, bany, picki i wynik. W trybie fearless, stosowanym od 2025 roku w LEC i LCK, champion wybrany w serii odpada dla obu drużyn w kolejnych grach. Jest też wariant drużynowy, w którym każda drużyna nie może powtórzyć tylko własnych picków. Niedostępne postacie są wyszarzone przy wyborze, a jeśli zmienisz wcześniejszą grę i jakiś pick przestanie być dozwolony, planer to pokaże. Plan banów przygotowany w scoutingu można wstawić jednym kliknięciem.</p>
+<h2>Meta lig zawodowych</h2>
+<p>Dla wybranej ligi i okresu liczymy obecność championów (procent gier, w których postać została wybrana albo zbanowana), liczbę picków i banów, win rate oraz role. Win rate z mniej niż pięciu gier oznaczamy jako niewiarygodny. Dane meczów zawodowych pochodzą z Leaguepedii (licencja CC BY-SA 3.0), a wszystkie zestawienia liczymy sami.</p>
+<h2>Zapis i prywatność</h2>
+<p>Zalogowany trener ma skład, rywali, plany banów i serię zapisane na swoim koncie. Bez logowania działa planer draftu i meta lig, a dane zostają tylko w przeglądarce. Wczytywanie statystyk zawodników wymaga konta, bo każde konto to kilkadziesiąt zapytań do API Riot Games.</p>
+<h2>Powiązane poradniki</h2>
+${["jak-wygrac-draft", "kompozycje-druzyn", "counterpick-i-matchupy"].map((s) => articleCard(ARTICLE_BY_SLUG[s]!)).join("")}`;
+  return meta("/trener", {
+    title: pageTitle("Strefa trenera LoL: scouting, draft i meta"),
+    description:
+      "Narzędzia dla trenerów drużyn League of Legends: forma i pule championów składu, scouting rywala z propozycjami banów, draft serii z fearless i meta LEC, LCK i Rift Legends.",
+    bodyHtml: layout(body, [{ href: "/trener", label: "Strefa trenera" }]),
   });
 }
 
@@ -193,6 +218,7 @@ export function renderRoute(rawPath: string): RouteMeta {
   const path = rawPath.replace(/\/+$/, "") || "/";
   if (path === "/") return home();
   if (path === "/draft") return draftPage();
+  if (path === "/trener") return teamPage();
   if (path === "/optymalizator") return buildPage();
   if (path === "/poradnik") return hub();
   const art = path.match(/^\/poradnik\/([a-z0-9-]+)$/);
@@ -220,6 +246,7 @@ export function sitemapXml(): string {
   const urls: { loc: string; lastmod?: string; priority: string; changefreq: string }[] = [
     { loc: "/", priority: "1.0", changefreq: "weekly" },
     { loc: "/draft", priority: "0.9", changefreq: "weekly" },
+    { loc: "/trener", priority: "0.8", changefreq: "weekly" },
     { loc: "/optymalizator", priority: "0.7", changefreq: "monthly" },
     { loc: "/poradnik", priority: "0.9", changefreq: "weekly" },
     ...ARTICLES.map((a) => ({ loc: `/poradnik/${a.slug}`, lastmod: a.updated, priority: "0.8", changefreq: "monthly" })),

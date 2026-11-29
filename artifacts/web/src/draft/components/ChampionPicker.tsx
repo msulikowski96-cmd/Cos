@@ -11,11 +11,15 @@ interface Props {
   onPick: (id: string) => void;
   onClose: () => void;
   pool?: Pool;
+  /** championy niedostępne z innego powodu (np. fearless draft) i opis powodu */
+  blocked?: Map<string, string>;
+  /** własny tytuł okna (np. przy planie banów) */
+  title?: string;
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
 
-export function ChampionPicker({ draft, target, onPick, onClose, pool }: Props) {
+export function ChampionPicker({ draft, target, onPick, onClose, pool, blocked, title: customTitle }: Props) {
   const isBan = target.kind === "ban";
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<Role | "all">(isBan ? "all" : ROLES[target.index]);
@@ -39,15 +43,17 @@ export function ChampionPicker({ draft, target, onPick, onClose, pool }: Props) 
     if (isBan) return [];
     const d = structuredClone(draft);
     d[target.side][target.index] = null; // podpowiedzi liczone tak, jakby slot był pusty
-    return suggest(d, target.side, target.index, 4, pool);
-  }, [draft, target, isBan, pool]);
+    return suggest(d, target.side, target.index, 6, pool)
+      .filter((t) => !blocked?.has(t.champ.id))
+      .slice(0, 4);
+  }, [draft, target, isBan, pool, blocked]);
 
   const list = useMemo(() => {
     const q = norm(query);
     return CHAMPIONS.filter((c) => (q ? norm(c.name).includes(q) || norm(c.id).includes(q) : role === "all" || c.roles.includes(role)));
   }, [query, role]);
 
-  const title = isBan ? "Zbanuj championa" : `${ROLE_LABEL[ROLES[target.index]]} · ${target.side === "blue" ? "niebiescy" : "czerwoni"}`;
+  const title = customTitle ?? (isBan ? "Zbanuj championa" : `${ROLE_LABEL[ROLES[target.index]]} · ${target.side === "blue" ? "niebiescy" : "czerwoni"}`);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
@@ -119,14 +125,15 @@ export function ChampionPicker({ draft, target, onPick, onClose, pool }: Props) 
         <div className="gutter mt-2 overflow-y-auto pb-4">
           <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))" }}>
             {list.map((c) => {
-              const disabled = used.has(c.id) && c.id !== current;
+              const why = c.id !== current ? blocked?.get(c.id) : undefined;
+              const disabled = (used.has(c.id) || !!why) && c.id !== current;
               return (
                 <button
                   key={c.id}
                   disabled={disabled}
                   onClick={() => onPick(c.id)}
                   className="flex min-w-0 flex-col items-center gap-1 rounded-lg p-1 hover:bg-panel-2 disabled:cursor-not-allowed"
-                  title={c.name}
+                  title={why ? `${c.name} — niedostępny (${why})` : c.name}
                 >
                   <ChampIcon id={c.id} size={52} dim={disabled} />
                   <span className={`w-full truncate text-center text-[0.68rem] ${disabled ? "text-subtle/50" : "text-subtle"}`}>{c.name}</span>
