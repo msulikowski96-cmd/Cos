@@ -1,4 +1,5 @@
 import { clamp, ewma, gradeFromScore, mean, shrinkWinRate, stdDev, wilsonLowerBound } from "./stats-utils";
+import { BENCH_META, benchGroupForTier, estimateRank, RANK_VALIDATION, SKILLSHOT_TARGET, targetsFor, tierMeansFor, type BenchGroup } from "./profile-benchmarks";
 
 export type AnalysisRole = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY" | "";
 type ComponentKey = "combat" | "economy" | "teamplay" | "vision" | "survival" | "objectives" | "lane";
@@ -66,6 +67,9 @@ interface RoleTargets {
   wardScorePer10: number;
   objectiveActions: number;
   lanePressure: number;
+  assistsPer10: number;
+  soloImpact: number;
+  timeDeadPct: number;
 }
 
 interface RoleConfig {
@@ -107,32 +111,32 @@ const LABELS: Record<ComponentKey, string> = {
 const ROLES: Record<AnalysisRole, RoleConfig> = {
   TOP: {
     label: "Top",
-    targets: { kda: 3, csPerMin: 7.8, damagePerMin: 720, damageShare: 24, killParticipation: 54, visionPerMin: 0.75, goldPerMin: 405, deathsPer10: 1.8, wardScorePer10: 3.2, objectiveActions: 1.15, lanePressure: 16 },
+    targets: targetsFor("TOP"),
     weights: { combat: 21, economy: 20, teamplay: 8, vision: 5, survival: 15, objectives: 13, lane: 18 },
   },
   JUNGLE: {
     label: "Jungler",
-    targets: { kda: 3.4, csPerMin: 5.6, damagePerMin: 620, damageShare: 20, killParticipation: 70, visionPerMin: 1.05, goldPerMin: 385, deathsPer10: 1.7, wardScorePer10: 4.4, objectiveActions: 1.65, lanePressure: 18 },
+    targets: targetsFor("JUNGLE"),
     weights: { combat: 13, economy: 10, teamplay: 19, vision: 12, survival: 11, objectives: 24, lane: 11 },
   },
   MIDDLE: {
     label: "Mid",
-    targets: { kda: 3.2, csPerMin: 8.1, damagePerMin: 880, damageShare: 27, killParticipation: 63, visionPerMin: 0.85, goldPerMin: 425, deathsPer10: 1.7, wardScorePer10: 3.4, objectiveActions: 0.85, lanePressure: 18 },
+    targets: targetsFor("MIDDLE"),
     weights: { combat: 25, economy: 19, teamplay: 13, vision: 6, survival: 12, objectives: 8, lane: 17 },
   },
   BOTTOM: {
     label: "ADC",
-    targets: { kda: 3.1, csPerMin: 8.7, damagePerMin: 1050, damageShare: 30, killParticipation: 61, visionPerMin: 0.65, goldPerMin: 445, deathsPer10: 1.6, wardScorePer10: 2.7, objectiveActions: 0.65, lanePressure: 15 },
+    targets: targetsFor("BOTTOM"),
     weights: { combat: 29, economy: 23, teamplay: 12, vision: 3, survival: 18, objectives: 5, lane: 10 },
   },
   UTILITY: {
     label: "Support",
-    targets: { kda: 3.6, csPerMin: 1.7, damagePerMin: 330, damageShare: 9, killParticipation: 73, visionPerMin: 2.1, goldPerMin: 285, deathsPer10: 1.75, wardScorePer10: 7.2, objectiveActions: 1.25, lanePressure: 16 },
+    targets: targetsFor("UTILITY"),
     weights: { combat: 8, economy: 6, teamplay: 24, vision: 27, survival: 14, objectives: 15, lane: 6 },
   },
   "": {
     label: "Nieznana",
-    targets: { kda: 3.2, csPerMin: 7, damagePerMin: 760, damageShare: 22, killParticipation: 62, visionPerMin: 1, goldPerMin: 400, deathsPer10: 1.75, wardScorePer10: 4, objectiveActions: 1, lanePressure: 16 },
+    targets: targetsFor(""),
     weights: { combat: 20, economy: 16, teamplay: 15, vision: 10, survival: 15, objectives: 12, lane: 12 },
   },
 };
@@ -196,14 +200,14 @@ export function derive(match: MatchDataV2): DerivedMatch {
     : Math.max(match.maxCsAdvantage, 0) * 0.45 + match.soloKills * 5 + (match.firstBloodKill || match.firstBloodAssist ? 5 : 0) + Math.max(match.enemyMissedCS, 0) * 0.08;
 
   const combat = role === "UTILITY"
-    ? highScore(kda, config.targets.kda) * 0.34 + highScore(kp, config.targets.killParticipation) * 0.36 + highScore(damagePerMin, config.targets.damagePerMin) * 0.18 + highScore(assistsPer10, 4.5) * 0.12
-    : highScore(kda, config.targets.kda) * 0.32 + highScore(damagePerMin, config.targets.damagePerMin) * 0.32 + highScore(damageShare, config.targets.damageShare) * 0.22 + highScore(match.soloKills + multi * 0.35, 1.2) * 0.14;
+    ? highScore(kda, config.targets.kda) * 0.34 + highScore(kp, config.targets.killParticipation) * 0.36 + highScore(damagePerMin, config.targets.damagePerMin) * 0.18 + highScore(assistsPer10, config.targets.assistsPer10) * 0.12
+    : highScore(kda, config.targets.kda) * 0.32 + highScore(damagePerMin, config.targets.damagePerMin) * 0.32 + highScore(damageShare, config.targets.damageShare) * 0.22 + highScore(match.soloKills + multi * 0.35, config.targets.soloImpact) * 0.14;
   const economy = role === "UTILITY"
-    ? highScore(goldPerMin, config.targets.goldPerMin) * 0.55 + highScore(assistsPer10, 4.5) * 0.45
+    ? highScore(goldPerMin, config.targets.goldPerMin) * 0.55 + highScore(assistsPer10, config.targets.assistsPer10) * 0.45
     : highScore(csPerMin, config.targets.csPerMin) * 0.62 + highScore(goldPerMin, config.targets.goldPerMin) * 0.38;
-  const teamplay = highScore(kp, config.targets.killParticipation) * 0.68 + highScore(assistsPer10, role === "UTILITY" ? 5.2 : 3.2) * 0.32;
+  const teamplay = highScore(kp, config.targets.killParticipation) * 0.68 + highScore(assistsPer10, config.targets.assistsPer10) * 0.32;
   const vision = highScore(visionPerMin, config.targets.visionPerMin) * 0.62 + highScore(wardScorePer10, config.targets.wardScorePer10) * 0.38;
-  const survival = lowScore(deathsPer10, config.targets.deathsPer10) * 0.68 + lowScore(timeDeadPct, 13) * 0.32;
+  const survival = lowScore(deathsPer10, config.targets.deathsPer10) * 0.68 + lowScore(timeDeadPct, config.targets.timeDeadPct) * 0.32;
   const objectives = highScore(objectiveActions, config.targets.objectiveActions) * 0.74 + highScore(match.teamObjectivesStolen + match.teamTurretKills * 0.12, 1.1) * 0.26;
   const lane = highScore(lanePressure, config.targets.lanePressure);
   const components = { combat, economy, teamplay, vision, survival, objectives, lane };
@@ -233,9 +237,9 @@ function emptyAnalysis() {
     deathAnalysis: { avgDeaths: 0, avgTimeDeadPct: 0, deathSpikeGames: 0, deathSpikeRate: 0, mostDeathsInGame: 0, avgBountyGold: 0, deathScore: 0, grade: "F", description: "Za mało danych." },
     tiltIndicator: { score: 0, description: "Za mało danych.", lossStreakKdaDrop: 0, isTilted: false },
     winConditions: { factors: [], summary: "Za mało danych." }, powerCurve: { phases: [], strongestPhase: "unknown", description: "Za mało danych." },
-    rankBenchmarks: [], improvementRoadmap: [], comebackAnalysis: { comebackWinRate: 0, snowballWinRate: 0, evenWinRate: 0, comebackGames: 0, snowballGames: 0, evenGames: 0, description: "Za mało danych." },
+    rankBenchmarks: [] as { stat: string; playerValue: number; tierAvg: number; unit: string; higherBetter: boolean; pctDiff: number }[], benchmarkTier: null as string | null, benchmarkSource: "none", improvementRoadmap: [], comebackAnalysis: { comebackWinRate: 0, snowballWinRate: 0, evenWinRate: 0, comebackGames: 0, snowballGames: 0, evenGames: 0, description: "Za mało danych." },
     skillshotStats: { avgLanded: 0, avgDodged: 0, hitRate: 0, grade: "F", description: "Za mało danych." }, matchTimeline: [],
-    algorithmVersion: "2.1-independent", scoreConfidence: { value: 0, label: "Niska" }, scoreBreakdown: {}, roleInsights: [],
+    algorithmVersion: "2.2-calibrated", scoreConfidence: { value: 0, label: "Niska" }, scoreBreakdown: {}, roleInsights: [],
   };
 }
 
@@ -276,16 +280,12 @@ function recommendations(role: AnalysisRole, style: string) {
   return map[role].map((championName) => ({ championName, reason: `Bohater pasuje do wymagań roli ${ROLES[role].label} i pozwala ćwiczyć wykryte priorytety.`, playstyleMatch: style }));
 }
 
-function tier(score: number, confidence: string) {
-  const levels = [
-    [88, "MASTER", ""], [80, "DIAMOND", "II"], [72, "EMERALD", "II"], [64, "PLATINUM", "II"],
-    [55, "GOLD", "II"], [46, "SILVER", "II"], [36, "BRONZE", "II"], [0, "IRON", "II"],
-  ] as const;
-  const selected = levels.find(([minimum]) => score >= minimum) ?? levels[levels.length - 1];
-  return { tier: selected[1], division: selected[2], lp: Math.round(clamp((score - selected[0]) * 10, 0, 99)), confidence, description: `Orientacyjna estymacja V2 na podstawie jakości ostatnich gier. Pewność: ${confidence.toLowerCase()}.` };
+export interface AnalysisOptions {
+  /** rzeczywista ranga gracza (np. z listy rankingowej); gdy podana, „średnia rangi” liczy się dla niej, a nie dla szacunku silnika */
+  tier?: string;
 }
 
-export function computeIndependentAnalysisV2(rawMatches: MatchDataV2[]) {
+export function computeIndependentAnalysisV2(rawMatches: MatchDataV2[], options: AnalysisOptions = {}) {
   const valid = rawMatches.filter((match) => !match.wasAfk && match.gameDuration > 300 && match.gameMode !== "CHERRY");
   if (valid.length === 0) return emptyAnalysis();
 
@@ -447,13 +447,28 @@ export function computeIndependentAnalysisV2(rawMatches: MatchDataV2[]) {
   const tiltScore = clamp((mean(matches.map((match) => match.score)) - mean(recentThree.map((match) => match.score))) * 4 + (resultType === "loss" ? streak * 9 : 0) + deathSpikes * 3, 0, 100);
   const isTilted = tiltScore >= 58 && resultType === "loss";
 
+  // Szacowana ranga: model dopasowany do prawdziwych meczów. Pewność nigdy nie jest „Wysoka”, bo błąd bywa rzędu rangi.
+  const rank = estimateRank(matches);
+  const rankConfidence = N < 10 || roleShare < 50 ? "Niska" : "Średnia";
+  const validationText = RANK_VALIDATION ? ` Na prawdziwych profilach spoza próbki uczącej szacunek mieścił się w granicach ±1 rangi w ${RANK_VALIDATION.within1Pct}% przypadków.` : "";
+  const predictedTier = rank
+    ? { tier: rank.tier, division: "", lp: 0, confidence: rankConfidence, description: `Orientacyjny szacunek ze statystyk ostatnich gier (model dopasowany do ${BENCH_META.matches} prawdziwych meczów rankingowych z EUW). Może się mylić o rangę lub więcej.${validationText}` }
+    : { tier: "UNRANKED", division: "", lp: 0, confidence: "Niska", description: "Za mało gier z rozpoznaną rolą, żeby oszacować rangę." };
+
+  // „Średnia rangi”: prawdziwa średnia z meczów dla roli i rangi. Priorytet ma rzeczywista ranga gracza, potem szacunek.
+  const actualGroup = benchGroupForTier(options.tier);
+  const benchGroup: BenchGroup = actualGroup ?? benchGroupForTier(predictedTier.tier) ?? "GOLD";
+  const benchmarkSource = actualGroup ? "actual" : rank ? "estimated" : "default";
+  const benchmarkTier = actualGroup ? String(options.tier).toUpperCase() : rank ? rank.tier : "GOLD";
+  const means = tierMeansFor(primaryRole, benchGroup);
+  // pctDiff: plus zawsze znaczy „lepiej niż średnia rangi” (przy śmierciach: mniej śmierci)
   const rankBenchmarks = [
-    { stat: "KDA", playerValue: r2(avgKda), tierAvg: config.targets.kda, unit: "", higherBetter: true },
-    { stat: primaryRole === "UTILITY" ? "Wizja/min" : "CS/min", playerValue: r2(primaryRole === "UTILITY" ? avgVision : avgCs), tierAvg: primaryRole === "UTILITY" ? config.targets.visionPerMin : config.targets.csPerMin, unit: "/min", higherBetter: true },
-    { stat: "Obrażenia/min", playerValue: Math.round(avgDpm), tierAvg: config.targets.damagePerMin, unit: "/min", higherBetter: true },
-    { stat: "KP", playerValue: r1(avgKp), tierAvg: config.targets.killParticipation, unit: "%", higherBetter: true },
-    { stat: "Śmierci/10 min", playerValue: r2(mean(matches.map((match) => match.deathsPer10))), tierAvg: config.targets.deathsPer10, unit: "/10 min", higherBetter: false },
-  ].map((item) => ({ ...item, pctDiff: r1(div(item.playerValue - item.tierAvg, item.tierAvg) * 100) }));
+    { stat: "KDA", playerValue: r2(avgKda), tierAvg: r2(means.kda), unit: "", higherBetter: true },
+    { stat: primaryRole === "UTILITY" ? "Wizja/min" : "CS/min", playerValue: r2(primaryRole === "UTILITY" ? avgVision : avgCs), tierAvg: r2(primaryRole === "UTILITY" ? means.visionPerMin : means.csPerMin), unit: "/min", higherBetter: true },
+    { stat: "Obrażenia/min", playerValue: Math.round(avgDpm), tierAvg: Math.round(means.damagePerMin), unit: "/min", higherBetter: true },
+    { stat: "KP", playerValue: r1(avgKp), tierAvg: r1(means.killParticipation), unit: "%", higherBetter: true },
+    { stat: "Śmierci/10 min", playerValue: r2(mean(matches.map((match) => match.deathsPer10))), tierAvg: r2(means.deathsPer10), unit: "/10 min", higherBetter: false },
+  ].map((item) => ({ ...item, pctDiff: r1(div(item.higherBetter ? item.playerValue - item.tierAvg : item.tierAvg - item.playerValue, item.tierAvg) * 100) }));
 
   return {
     overallScore, overallRating: gradeFromScore(overallScore), totalGamesAnalyzed: N, winRate: r1(winRate), metrics, championBreakdown,
@@ -463,7 +478,7 @@ export function computeIndependentAnalysisV2(rawMatches: MatchDataV2[]) {
     coachingTips: improvementRoadmap.slice(0, 3).map((item) => `${item.priority}. ${item.area}: ${item.tip}`), championRecommendations: recommendations(primaryRole, styleName),
     performanceByGameLength: { short: group(short, "< 25 min"), medium: group(medium, "25-35 min"), long: group(long, "> 35 min") },
     damageTypeBreakdown: { physicalPct: r1(div(totalPhysical, totalTyped) * 100), magicPct: r1(div(totalMagic, totalTyped) * 100), truePct: r1(div(totalTrue, totalTyped) * 100) },
-    predictedTier: tier(overallScore, confidenceLabel),
+    predictedTier,
     playstyleRadar: { aggression: Math.round((componentScores.combat + componentScores.lane) / 2), farming: Math.round(componentScores.economy), vision: Math.round(componentScores.vision), teamfighting: Math.round((componentScores.teamplay + componentScores.combat) / 2), carry: Math.round((componentScores.combat + componentScores.economy + componentScores.survival) / 3) },
     lanePhaseStats: { firstBloodRate: r1(firstBloodRate), avgEarlyKills: r1(avgKills), avgCsAdvantage: r1(avgCsAdvantage), earlyPressureScore: Math.round(componentScores.lane), grade: gradeFromScore(componentScores.lane), description: descriptions.lane },
     objectiveStats: { avgTurretKills: r1(avgTurrets), avgDragonKills: r1(avgDragons), avgObjectivesStolen: r2(avgSteals), avgInhibitorKills: r1(avgInhibitors), objectiveControlScore: Math.round(componentScores.objectives), grade: gradeFromScore(componentScores.objectives), description: `Średnio ${avgObjectives.toFixed(2)} akcji przy celach/mecz.` },
@@ -471,11 +486,11 @@ export function computeIndependentAnalysisV2(rawMatches: MatchDataV2[]) {
     tiltIndicator: { score: Math.round(tiltScore), description: isTilted ? `Wykryto serię ${streak} porażek połączoną ze spadkiem jakości gry.` : "Brak mocnego sygnału tiltu w ostatniej próbce.", lossStreakKdaDrop: r2(Math.max(0, avgKda - mean(recentThree.map((match) => match.kda)))), isTilted },
     winConditions: { factors: winFactors, summary: winFactors[0] ? `Najsilniejszy wykryty warunek zwycięstwa: ${winFactors[0].factor}.` : "Za mało danych." },
     powerCurve: { phases, strongestPhase, description: strongestPhase === "unknown" ? "Za mało danych." : `Najwyższa jakość wykonania występuje w fazie ${strongestPhase}.` },
-    rankBenchmarks, improvementRoadmap,
+    rankBenchmarks, benchmarkTier, benchmarkSource, improvementRoadmap,
     comebackAnalysis: { comebackWinRate: groupWr(comeback), snowballWinRate: groupWr(snowball), evenWinRate: groupWr(even), comebackGames: comeback.length, snowballGames: snowball.length, evenGames: even.length, description: "Klasyfikacja wykorzystuje proxy wczesnej przewagi: first blood, solo kille i przewagę CS." },
-    skillshotStats: { avgLanded: r1(landed), avgDodged: r1(dodged), hitRate: r1(hitRate), grade: skillTotal ? gradeFromScore(highScore(hitRate, 58)) : "N/D", description: skillTotal ? `Wskaźnik trafień do trafień + uników: ${hitRate.toFixed(1)}%.` : "Riot nie zwrócił wystarczających danych challenges." },
+    skillshotStats: { avgLanded: r1(landed), avgDodged: r1(dodged), hitRate: r1(hitRate), grade: skillTotal ? gradeFromScore(highScore(hitRate, SKILLSHOT_TARGET)) : "N/D", description: skillTotal ? `Wskaźnik trafień do trafień + uników: ${hitRate.toFixed(1)}%.` : "Riot nie zwrócił wystarczających danych challenges." },
     matchTimeline: matches.map((match, index) => ({ matchIndex: index + 1, matchId: match.source.matchId, championName: match.source.championName, win: match.source.win, kills: match.source.kills, deaths: match.source.deaths, assists: match.source.assists, kda: r2(match.kda), performanceScore: Math.round(match.score), csPerMin: r1(match.csPerMin), gameDuration: match.source.gameDuration, gameEndTimestamp: match.source.gameEndTimestamp })),
-    algorithmVersion: "2.1-independent", scoreConfidence: { value: confidenceValue, label: confidenceLabel },
+    algorithmVersion: "2.2-calibrated", scoreConfidence: { value: confidenceValue, label: confidenceLabel },
     scoreBreakdown: { role: config.label, rawPerformance: r1(rawPerformance), stabilizedPerformance: r1(stabilized), recentFormScore: r1(recentForm), consistencyScore: r1(consistency), shrunkWinRate: r1(shrunkWinRate), roleStability: r1(roleShare), sampleReliability: r1(reliability * 100), components: Object.fromEntries((Object.keys(LABELS) as ComponentKey[]).map((key) => [key, r1(componentScores[key])])) },
     roleInsights: rankedKeys.slice(0, 3).map((key) => ({ area: LABELS[key], score: Math.round(componentScores[key]), interpretation: `${LABELS[key]} (${config.label}): ${descriptions[key]}.` })),
   };

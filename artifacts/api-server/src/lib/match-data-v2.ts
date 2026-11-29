@@ -61,7 +61,8 @@ export function toMatchDataV2(matchData: any, puuid: string, matchId: string): M
     inhibitorKills: finiteNumber(participant.inhibitorKills),
     bountyGold: participant.bountyLevel ? finiteNumber(participant.bountyLevel) * 150 : finiteNumber(participant.challenges?.bountyGold),
     maxCsAdvantage: finiteNumber(participant.challenges?.maxCsAdvantageOnLaneOpponent),
-    skillshotsLanded: finiteNumber(participant.challenges?.skillshotsLanded),
+    // Riot nazywa to pole skillshotsHit; poprzednio czytane „skillshotsLanded” nie istnieje, więc trafienia zawsze wychodziły 0.
+    skillshotsLanded: finiteNumber(participant.challenges?.skillshotsHit),
     skillshotsDodged: finiteNumber(participant.challenges?.skillshotsDodged),
     teamDamagePct: participant.challenges?.teamDamagePercentage ? finiteNumber(participant.challenges.teamDamagePercentage) * 100 : 0,
     enemyMissedCS: finiteNumber(participant.challenges?.enemyMissedCS),

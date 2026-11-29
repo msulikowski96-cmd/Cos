@@ -75,7 +75,7 @@ Vision Score łączy postawione wardy, zniszczone wardy przeciwnika i czas, prze
 Oprócz klasycznych statystyk profil gracza zawiera wskaźniki wyliczane z wielu meczów jednocześnie, między innymi:
 
 - **Ocena gracza od A do F** — zbiorczy wynik z kilkunastu wskaźników ważonych zależnie od roli.
-- **Porównanie z rangą** — o ile twoje KDA, CS/min czy KP odbiegają od wartości odniesienia dla twojej rangi. Uwaga: te wartości ustawiliśmy wymagająco, wyżej niż zmierzone mediany z tego artykułu, więc traktuj je jako cel do osiągnięcia, a nie jako „średnią”.
+- **Porównanie z rangą** — o ile twoje KDA, CS/min (u supportów wizja na minutę), obrażenia na minutę, KP i liczba śmierci odbiegają od średniej graczy twojej roli i twojej rangi. Średnie pochodzą z 289 prawdziwych meczów rankingowych z EUW (opisujemy je w artykułach z danych), a przy śmierciach plus oznacza, że ginie się rzadziej niż przeciętnie. Jeśli nie znamy twojej rangi, porównujemy z rangą oszacowaną i piszemy o tym przy wyniku.
 - **Wskaźnik tiltu** — czy po przegranej twoje wyniki w kolejnych grach wyraźnie spadają.
 - **Comeback i snowball** — jak często wygrywasz gry, w których przegrywałeś wczesną fazę, i jak często zamieniasz przewagę w wygraną.
 - **Krzywa mocy** — w której fazie gry (krótkie, średnie, długie mecze) radzisz sobie najlepiej.

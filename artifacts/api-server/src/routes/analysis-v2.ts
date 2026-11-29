@@ -5,11 +5,12 @@ import { cache } from "../lib/cache";
 import { riotLimit } from "../middlewares/rateLimit";
 import { computeIndependentAnalysisV2, type MatchDataV2 } from "../lib/analysis-engine-v2";
 import { finiteNumber, toMatchDataV2 } from "../lib/match-data-v2";
+import { benchGroupForTier } from "../lib/profile-benchmarks";
 
 const router: IRouter = Router();
 router.use(riotLimit);
 
-const ENGINE_VERSION = "2.1-independent";
+const ENGINE_VERSION = "2.2-calibrated";
 
 const REGION_TO_CLUSTER: Record<string, string> = {
   NA1: "americas", BR1: "americas", LA1: "americas", LA2: "americas",
@@ -20,7 +21,7 @@ const REGION_TO_CLUSTER: Record<string, string> = {
 
 router.get("/:puuid/analysis", async (req, res) => {
   const { puuid } = req.params;
-  const { region, count } = req.query as { region?: string; count?: string };
+  const { region, count, tier } = req.query as { region?: string; count?: string; tier?: string };
 
   if (!region) {
     res.status(400).json({ error: "bad_request", message: "region is required" });
@@ -30,7 +31,9 @@ router.get("/:puuid/analysis", async (req, res) => {
   const requestedCount = finiteNumber(count, 20);
   const matchCount = Math.max(1, Math.min(Math.floor(requestedCount), 20));
   const normalizedRegion = region.toUpperCase();
-  const cacheKey = `analysis:${ENGINE_VERSION}:${normalizedRegion}:${puuid}:${matchCount}`;
+  // Rzeczywista ranga gracza (z listy rankingowej) ustawia, z kim porównujemy; nieznane wartości ignorujemy.
+  const knownTier = benchGroupForTier(tier) ? String(tier).toUpperCase() : undefined;
+  const cacheKey = `analysis:${ENGINE_VERSION}:${normalizedRegion}:${puuid}:${matchCount}:${knownTier ?? "-"}`;
   const cached = cache.get(cacheKey);
   if (cached) {
     res.json(cached);
@@ -57,7 +60,7 @@ router.get("/:puuid/analysis", async (req, res) => {
       }
     }
 
-    const analysis = computeIndependentAnalysisV2(matchDataArr);
+    const analysis = computeIndependentAnalysisV2(matchDataArr, { tier: knownTier });
     const validated = GetSummonerAnalysisResponse.parse(analysis);
     const response = {
       ...validated,
@@ -65,6 +68,8 @@ router.get("/:puuid/analysis", async (req, res) => {
       scoreConfidence: analysis.scoreConfidence,
       scoreBreakdown: analysis.scoreBreakdown,
       roleInsights: analysis.roleInsights,
+      benchmarkTier: analysis.benchmarkTier,
+      benchmarkSource: analysis.benchmarkSource,
     };
 
     cache.set(cacheKey, response, 120);
