@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "kompozycje-druzyn",
   title: "Kompozycje drużyn w LoL: teamfight, dive, poke, pick, split push i ochrona carry",
+  seoTitle: "Kompozycje drużyn w LoL: dive, poke, split push",
   description:
     "Sześć głównych typów kompozycji w League of Legends: jak wygrywają, czego potrzebują w drafcie i jak grać przeciwko nim. Z przykładami i planem gry.",
   category: "Draft",

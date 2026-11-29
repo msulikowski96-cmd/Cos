@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "slownik-lol",
   title: "Słownik League of Legends: najważniejsze pojęcia od A do Z",
+  seoTitle: "Słownik League of Legends od A do Z",
   description:
     "Ponad 50 pojęć z League of Legends wyjaśnionych po polsku: od ADC, backdoora i blind picka po zoning, wave management i win condition.",
   category: "Rozgrywka",

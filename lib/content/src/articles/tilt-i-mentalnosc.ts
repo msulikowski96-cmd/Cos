@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "tilt-i-mentalnosc",
   title: "Tilt w League of Legends: jak go rozpoznać i przestać przegrywać serie",
+  seoTitle: "Tilt w LoL: jak go rozpoznać i przerwać serię",
   description:
     "Czym jest tilt w LoL, jak rozpoznać go w swoich statystykach i jakie proste zasady pomagają przerwać serię porażek. Praktyczne nawyki dla graczy rankingowych.",
   category: "Ranked",

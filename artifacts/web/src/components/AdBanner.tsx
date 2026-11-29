@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { getConsent } from "./CookieConsent";
 
+/**
+ * Do czasu zatwierdzenia strony przez AdSense reklamy są tylko na stronach z własnym tekstem (poradniki).
+ * Strony generowane z danych gracza (profil, analiza AI) nie mają stałej treści, więc są bez reklam.
+ * Po akceptacji wystarczy zmienić na true.
+ *
+ * Uwaga: to dotyczy tylko ręcznych bloków. Skrypt AdSense w index.html uruchamia też reklamy automatyczne
+ * (Auto ads), którymi steruje się wyłącznie w panelu AdSense: Witryny → Reklamy automatyczne → Wykluczenia stron.
+ */
+const ADS_ON_APP_PAGES = false;
+
 interface AdBannerProps {
+  /** true tylko na stronach z własnym, stałym tekstem (artykuły) */
+  contentPage?: boolean;
   slot: string;
   format?: "auto" | "autorelaxed" | "horizontal" | "rectangle" | "vertical";
   className?: string;
@@ -15,6 +27,7 @@ declare global {
 }
 
 export default function AdBanner({
+  contentPage = false,
   slot,
   format = "auto",
   className = "",
@@ -36,6 +49,7 @@ export default function AdBanner({
     if (pushed.current) return;
     if (consent !== "accepted") return;
     if (!slot || slot === "TWOJ_SLOT_ID") return;
+    if (!contentPage && !ADS_ON_APP_PAGES) return;
 
     const timer = setTimeout(() => {
       try {
@@ -47,9 +61,10 @@ export default function AdBanner({
       }
     }, 100);
     return () => clearTimeout(timer);
-  }, [slot, consent]);
+  }, [slot, consent, contentPage]);
 
   if (!slot || slot === "TWOJ_SLOT_ID") return null;
+  if (!contentPage && !ADS_ON_APP_PAGES) return null;
 
   return (
     <div ref={ref} className={className} style={style}>

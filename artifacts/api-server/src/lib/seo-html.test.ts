@@ -17,7 +17,7 @@ describe("renderIndexHtml", () => {
   it("artykuł ma własny tytuł, opis, adres kanoniczny, JSON-LD i pełną treść", () => {
     const { status, html } = renderIndexHtml(template, "/poradnik/jak-wygrac-draft");
     expect(status).toBe(200);
-    expect(html).toContain("<title>Jak wygrać draft w League of Legends — kompletny poradnik | Nexus Draft</title>");
+    expect(html).toContain("<title>Jak wygrać draft w LoL — kompletny poradnik | Nexus Draft</title>");
     expect(html).toContain('<link rel="canonical" href="https://nexus-sight.com.pl/poradnik/jak-wygrac-draft" />');
     expect(html).toContain('<meta property="og:type" content="article" />');
     expect(html).toContain('"@type":"Article"');
@@ -27,6 +27,12 @@ describe("renderIndexHtml", () => {
     // tylko jeden <title> i jeden opis
     expect(html.match(/<title>/g)).toHaveLength(1);
     expect(html.match(/<meta name="description"/g)).toHaveLength(1);
+  });
+
+  it("cały dokument (z blokiem noscript) ma jeden nagłówek H1", () => {
+    for (const p of ["/", "/poradnik", "/optymalizator", "/about"]) {
+      expect(renderIndexHtml(template, p).html.match(/<h1[ >]/g), p).toHaveLength(1);
+    }
   });
 
   it("różne adresy dają różne strony", () => {

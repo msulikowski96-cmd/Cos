@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "jak-wspinac-sie-w-rankedach",
   title: "Jak wspinać się w rankedach LoL: 12 nawyków, które dają LP",
+  seoTitle: "Jak wspinać się w rankedach LoL: 12 nawyków",
   description:
     "Praktyczne nawyki, które pomagają awansować w League of Legends: mała pula championów, farma, wizja, mniej zgonów, analiza powtórek i rozsądne sesje.",
   category: "Ranked",

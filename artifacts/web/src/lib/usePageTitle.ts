@@ -1,10 +1,10 @@
 import { useEffect } from "react";
+import { HOME_TITLE, pageTitle } from "@workspace/content/src/title";
 
-const DEFAULT_TITLE = "Nexus Draft — statystyki graczy i analiza draftu League of Legends";
-
+/** Ustawia tytuł karty zgodnie z tą samą zasadą, którą serwer stosuje dla robotów (maks. 60 znaków). */
 export function usePageTitle(title?: string) {
   useEffect(() => {
-    document.title = title ? `${title} | Nexus Draft` : DEFAULT_TITLE;
-    return () => { document.title = DEFAULT_TITLE; };
+    document.title = title ? pageTitle(title) : HOME_TITLE;
+    return () => { document.title = HOME_TITLE; };
   }, [title]);
 }

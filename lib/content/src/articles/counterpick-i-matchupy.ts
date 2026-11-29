@@ -3,6 +3,7 @@ import type { Article } from "../types";
 export const article: Article = {
   slug: "counterpick-i-matchupy",
   title: "Counterpick i matchupy w LoL: jak wybierać championa pod przeciwnika",
+  seoTitle: "Counterpick i matchupy w LoL",
   description:
     "Jak działa counterpick w League of Legends, kiedy się opłaca, a kiedy lepiej zostać przy swoim championie. Matchupy na linii, zasięg, all-in, sustain i pula championów.",
   category: "Draft",

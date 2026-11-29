@@ -3,6 +3,8 @@ export type Category = "Draft" | "Statystyki" | "Rozgrywka" | "Ranked" | "Nexus 
 export interface Article {
   slug: string;
   title: string;
+  /** krótszy tytuł do znacznika <title> (Google ucina po ok. 60 znakach); H1 zostaje pełny */
+  seoTitle: string;
   /** krótki opis do meta description i kart (do ~160 znaków) */
   description: string;
   category: Category;
