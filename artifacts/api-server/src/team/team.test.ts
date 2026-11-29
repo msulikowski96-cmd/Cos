@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateMeta, champFromName, gameFromRow, splitList, teamProfile, teamsIn, type ProGame } from "./pro-meta";
+import { aggregateMeta, champFromName, draftOrder, gameFromRow, splitList, teamProfile, teamsIn, type ProGame } from "./pro-meta";
 import { summarizePlayer } from "./player";
 import { compactMatch, type CompactMatch } from "./compact";
 import { clearLeaguepediaCache, leagueGames } from "./leaguepedia";
@@ -166,5 +166,71 @@ describe("zapis przestrzeni trenera", () => {
     ok.roster.players.push({ riotId: "Gracz#EUW", role: "T" });
     ok.opponents.push({ id: "o1", name: "Rywal", region: "euw1", players: [], banPlan: Array(11).fill("Ahri"), notes: "" });
     expect(workspaceSchema.safeParse(ok).success).toBe(false);
+  });
+});
+
+describe("kolejność draftu (PicksAndBansS7)", () => {
+  // drużyna 1 w tabeli draftu to Fnatic, ale gra po czerwonej (niebiescy w ScoreboardGames to G2)
+  const pb = (o: Record<string, string> = {}) => {
+    const f: Record<string, string> = { PBTeam1: "Fnatic" };
+    const p1 = [["Rumble", "Top"], ["Zeri", "Bot"], ["Yuumi", "Support"], ["Ryze", "Mid"], ["Lee Sin", "Jungle"]];
+    const p2 = [["Ashe", "Bot"], ["Vi", "Jungle"], ["Orianna", "Mid"], ["Lulu", "Support"], ["K'Sante", "Top"]];
+    p1.forEach(([c, r], i) => { f[`P1P${i + 1}`] = c!; f[`P1R${i + 1}`] = r!; f[`P1B${i + 1}`] = ["Nocturne", "Xin Zhao", "Galio", "Skarner", "None"][i]!; });
+    p2.forEach(([c, r], i) => { f[`P2P${i + 1}`] = c!; f[`P2R${i + 1}`] = r!; f[`P2B${i + 1}`] = ["Akali", "Cassiopeia", "Jayce", "Yone", "Olaf"][i]!; });
+    return row({ Team1: "G2 Esports", Team2: "Fnatic", ...f, ...o });
+  };
+
+  it("przypisuje strony według drużyny, a nie kolejności w tabeli", () => {
+    const g = gameFromRow(pb())!;
+    expect(g.draft!.blue.picks[0]).toEqual({ id: "Ashe", role: "A" });
+    expect(g.draft!.red.picks.map((p) => p.id)).toEqual(["Rumble", "Zeri", "Yuumi", "Ryze", "LeeSin"]);
+    expect(g.draft!.red.bans).toEqual(["Nocturne", "XinZhao", "Galio", "Skarner", ""]);
+  });
+
+  it("bez danych draftu gra nadal działa, tylko bez kolejności", () => {
+    expect(gameFromRow(row({}))!.draft).toBeUndefined();
+    expect(draftOrder([gameFromRow(row({}))!], "G2 Esports")).toBeNull();
+  });
+
+  it("profil kolejności: pierwszy pick, otwarcie po czerwonej, fazy picków i banów, role na slotach", () => {
+    const games = [
+      gameFromRow(pb({ GameId: "a" }))!, // G2 niebiescy, wygrana niebieskich
+      gameFromRow(pb({ GameId: "b", Winner: "2" }))!,
+      gameFromRow(pb({ GameId: "c", Team1: "Fnatic", Team2: "G2 Esports", PBTeam1: "Fnatic" }))!, // tu Fnatic niebiescy
+    ];
+    const g2 = draftOrder(games, "G2 Esports")!;
+    expect(g2.games).toBe(3);
+    expect(g2.firstPicks).toEqual([{ id: "Ashe", n: 2, wins: 1 }]);
+    // w grze c G2 jest po czerwonej: R1–R2 to dwa pierwsze picki drużyny 2 z tabeli
+    expect(g2.redOpeners.map((x) => x.id).sort()).toEqual(["Ashe", "Vi"]);
+    expect(g2.earlyPicks.find((x) => x.id === "Orianna")!.n).toBe(3);
+    expect(g2.latePicks.find((x) => x.id === "KSante")!.n).toBe(3);
+    expect(g2.roleBySlot[0]).toEqual({ A: 100 });
+    expect(g2.roleBySlot[4]).toEqual({ T: 100 });
+    expect(g2.bansPhase1.map((b) => b.id).sort()).toEqual(["Akali", "Cassiopeia", "Jayce"]);
+    expect(g2.bansPhase2.map((b) => b.id).sort()).toEqual(["Olaf", "Yone"]);
+  });
+});
+
+describe("udostępniany raport przed meczem", async () => {
+  const { createReport, getReport, reportSchema } = await import("./reports");
+  const base = {
+    version: 1 as const, createdAt: Date.UTC(2026, 10, 29), team: "Moja drużyna", opponent: "G2 Esports", notes: "jungler od dołu",
+    banPlan: ["Nocturne", "Cassiopeia"], priorityPicks: ["Orianna"],
+    players: [{ riotId: "Gracz#EUW", role: "M" as const, rank: "Gold I · 5 LP", games: 19, winRate: 68.4, form: ["W", "L"] as ("W" | "L")[], top: [{ id: "Ahri", games: 5, wins: 3 }], newPicks: [] }],
+    suggestions: [{ id: "Ahri", why: "Gracz: 5 gier, 60%" }],
+    pro: null,
+  };
+  it("zapisuje kopię pod losowym linkiem i odczytuje ją bez logowania", async () => {
+    const { token } = await createReport(1, base);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(await getReport(token)).toEqual(base);
+    expect(await getReport("nie-ma-takiego-tokenu-xx")).toBeNull();
+    expect(await getReport("../../etc/passwd")).toBeNull();
+  });
+  it("odrzuca za długie listy i złe role", () => {
+    expect(reportSchema.safeParse(base).success).toBe(true);
+    expect(reportSchema.safeParse({ ...base, banPlan: Array(11).fill("Ahri") }).success).toBe(false);
+    expect(reportSchema.safeParse({ ...base, players: [{ ...base.players[0], role: "X" }] }).success).toBe(false);
   });
 });

@@ -646,3 +646,46 @@
     transition: stroke-dasharray 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
+
+/* Raport przed meczem: na wydruku tylko kartka raportu, jasne tło, bez menu, stopki i przycisków. */
+@media print {
+  body.report-open * {
+    visibility: hidden;
+  }
+  body.report-open .report-print,
+  body.report-open .report-print * {
+    visibility: visible;
+  }
+  body.report-open .report-print {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    background: #fff !important;
+    color: #111 !important;
+  }
+  body.report-open {
+    background: #fff !important;
+  }
+  .report-print .no-print {
+    display: none !important;
+  }
+  .report-print .text-subtle,
+  .report-print .eyebrow {
+    color: #555 !important;
+  }
+  .report-print .text-text,
+  .report-print strong {
+    color: #111 !important;
+  }
+  .report-print .text-gold {
+    color: #8a6a1f !important;
+  }
+  .report-print .border-line,
+  .report-print .rounded-\[10px\],
+  .report-print .rounded-\[8px\] {
+    border-color: #ccc !important;
+  }
+  .report-print .break-inside-avoid {
+    break-inside: avoid;
+  }
+}

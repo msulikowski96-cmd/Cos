@@ -1,7 +1,8 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { bootstrapAuth } from "./lib/auth";
-import { initDatabase } from "@workspace/db";
+import { dbMode, initDatabase } from "@workspace/db";
+import { startTierCollector } from "./tier/collector";
 
 const rawPort = process.env["PORT"];
 
@@ -27,4 +28,6 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  // zbieranie meczów do tier listy w tle (tylko z bazą PostgreSQL albo TIER_COLLECTOR=on)
+  startTierCollector({ hasDatabase: dbMode === "postgres", log: (msg) => logger.info(msg) });
 });

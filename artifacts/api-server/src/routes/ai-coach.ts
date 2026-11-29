@@ -4,6 +4,9 @@ import { requireUsage } from "../middlewares/auth";
 import { shrinkWinRate, sigmoid as logisticFn, stdDev } from "../lib/stats-utils";
 
 import { fastModels, getNvidiaClient, streamChat, stripThinking } from "../lib/nvidia-models";
+import { CHAMP_BY_ID, enemyProfile } from "@workspace/draft-core";
+import { gameData, type GameData } from "../lib/game-data";
+import { checkBuild, promptCatalog, type CheckedBuild } from "../lib/build-check";
 
 const router: IRouter = Router();
 
@@ -44,6 +47,7 @@ async function callAI(prompt: string, signal?: AbortSignal, maxTokens = 1500): P
         topP: 0.7,
         signal,
         firstTokenMs: 15_000,
+        thinking: false,
       });
       return { text: stripThinking(text), model };
     } catch (e: any) {
@@ -63,28 +67,61 @@ function extractJSON(text: string): any {
 }
 
 // =========================================================================
-// COUNTER-BUILD OPTIMIZER
+// KALKULATOR BUILDU
 // POST /api/coach/optimizer
-// Body: { myChampion: string, lane: string, allies: string[], enemies: string[] }
+// Nowy format: { champion: "Ahri", role: "M", allyIds: [...], enemyIds: ["Garen", null, ...] } (ID z draft-core,
+// wrogowie w kolejności ról Top–Support). Stary format { myChampion, lane, allies, enemies } (nazwy) nadal działa.
+// Odpowiedź AI sprawdzamy z danymi gry z bieżącego patcha: zmyślone przedmioty i runy odrzucamy, raz prosimy o poprawkę.
 // =========================================================================
 
+const LANE_OF_ROLE: Record<string, string> = { T: "TOP", J: "JUNGLE", M: "MID", A: "BOTTOM", S: "SUPPORT" };
+const ROLE_INDEX: Record<string, number> = { TOP: 0, JUNGLE: 1, MID: 2, MIDDLE: 2, BOTTOM: 3, ADC: 3, SUPPORT: 4, UTILITY: 4 };
+
+function severe(problems: string[], build: CheckedBuild): boolean {
+  return build.core.length < 3 || !build.runes.primary?.keystone || !build.runes.secondary || build.summoners.length < 2 || problems.some((p) => p.startsWith("buty"));
+}
+
 router.post("/optimizer", requireUsage("optimizer"), async (req, res) => {
-  const { myChampion, lane, allies = [], enemies = [] } = req.body ?? {};
-
-  if (!myChampion || typeof myChampion !== "string") {
-    res.status(400).json({ error: "bad_request", message: "myChampion is required" });
+  const body = req.body ?? {};
+  let data: GameData;
+  try {
+    data = await gameData();
+  } catch {
+    res.status(503).json({ error: "game_data", message: "Nie udało się pobrać danych gry (Data Dragon). Spróbuj za chwilę." });
     return;
   }
-  if (!Array.isArray(enemies) || enemies.length === 0) {
-    res.status(400).json({ error: "bad_request", message: "at least one enemy required" });
+
+  const idOf = (v: unknown) => (typeof v === "string" && CHAMP_BY_ID[v] ? v : null);
+  const enName = (id: string) => data.champEn[id] ?? CHAMP_BY_ID[id]?.name ?? id;
+  const clean = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 40) : "");
+
+  const myId = idOf(body.champion);
+  const myChampion = myId ? enName(myId) : clean(body.myChampion);
+  const laneStr = (typeof body.role === "string" && LANE_OF_ROLE[body.role]) || String(body.lane ?? "MID").toUpperCase().slice(0, 10);
+  const enemyIds: (string | null)[] = Array.isArray(body.enemyIds) ? body.enemyIds.slice(0, 5).map(idOf) : [];
+  const allyIds: string[] = Array.isArray(body.allyIds) ? body.allyIds.slice(0, 4).map(idOf).filter((x: string | null): x is string => !!x) : [];
+  const enemies: string[] = enemyIds.some(Boolean)
+    ? enemyIds.filter((x): x is string => !!x).map(enName)
+    : (Array.isArray(body.enemies) ? body.enemies : []).map(clean).filter(Boolean).slice(0, 5);
+  const allies: string[] = allyIds.length ? allyIds.map(enName) : (Array.isArray(body.allies) ? body.allies : []).map(clean).filter(Boolean).slice(0, 4);
+
+  if (!myChampion) {
+    res.status(400).json({ error: "bad_request", message: "Wybierz swojego championa." });
+    return;
+  }
+  if (!enemies.length) {
+    res.status(400).json({ error: "bad_request", message: "Wybierz co najmniej jednego przeciwnika." });
     return;
   }
 
-  const enemyList = enemies.filter(Boolean).join(", ");
-  const allyList = allies.filter(Boolean).join(", ") || "brak danych";
-  const laneStr = (lane ?? "MID").toUpperCase();
+  const laneIdx = ROLE_INDEX[laneStr];
+  const laneOpponentId = laneIdx !== undefined ? enemyIds[laneIdx] : null;
+  const laneOpponent = laneOpponentId ? enName(laneOpponentId) : null;
+  const profile = enemyIds.some(Boolean) ? enemyProfile(enemyIds) : null;
 
-  const cacheKey = `optimizer:${myChampion}:${laneStr}:${enemyList}:${allyList}`.toLowerCase();
+  const enemyList = enemies.join(", ");
+  const allyList = allies.join(", ") || "brak danych";
+  const cacheKey = `optimizer:v2:${data.patch}:${myChampion}:${laneStr}:${enemyList}:${allyList}`.toLowerCase();
   const cached = cache.get(cacheKey);
   if (cached) {
     res.json(cached);
@@ -93,83 +130,108 @@ router.post("/optimizer", requireUsage("optimizer"), async (req, res) => {
 
   const controller = new AbortController();
   let timedOut = false;
-  const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 180_000);
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 180_000);
   const onClose = () => {
     if (req.socket?.destroyed && !res.headersSent) controller.abort();
   };
   res.on("close", onClose);
 
-  const prompt = `Jesteś coachem League of Legends. Generuj rekomendację runy + sumony + buildu w formacie JSON, po polsku.
+  const facts = profile
+    ? `FAKTY O DRUŻYNIE WROGA (policzone z ocen championów):
+- obrażenia: ${profile.ad}% fizyczne, ${profile.ap}% magiczne
+- kontrola tłumu w skali drużyny: ${profile.cc}/15${profile.tanks.length ? `\n- wytrzymali: ${profile.tanks.map(enName).join(", ")}` : ""}${profile.divers.length ? `\n- mobilni (wejdą na ciebie): ${profile.divers.map(enName).join(", ")}` : ""}
+- poke: ${profile.poke}/15`
+    : "";
+
+  const prompt = `Jesteś trenerem League of Legends. Przygotuj czary, runy i build pod konkretny skład wroga. Odpowiedz po polsku (uzasadnienia, wskazówki), ale nazwy przedmiotów, run i czarów podaj po angielsku DOKŁADNIE tak jak na listach poniżej.
 
 KONTEKST:
-- Mój bohater: ${myChampion}
-- Linia: ${laneStr}
+- Mój champion: ${myChampion}
+- Linia: ${laneStr}${laneOpponent ? `\n- Przeciwnik na linii: ${laneOpponent}` : ""}
 - Sojusznicy: ${allyList}
 - Wrogowie: ${enemyList}
+${facts}
 
-WAŻNE:
-1. Bierz pod uwagę KONKRETNYCH wrogów — np. jeśli wróg ma dużo CC, rekomenduj Mercurial/QSS; przeciw poke → Maw/Edge of Night; przeciw assassinom → Zhonya/GA.
-2. Item names MUSZĄ być prawdziwymi przedmiotami z LoL patcha 14.X (np. "Liandry's Anguish", "Eclipse", "Trinity Force", "Rabadon's Deathcap", "Stormsurge", "Sundered Sky", "Hubris", "Voltaic Cyclosword").
-3. Runes: główna ścieżka (Precision/Domination/Sorcery/Resolve/Inspiration) + 4 runy + sub-ścieżka + 2 runy + 3 fragmenty.
-4. Summoners: Flash + jeden z (Ignite/Teleport/Heal/Exhaust/Cleanse/Smite/Barrier/Ghost).
-5. Build: 6 itemów w kolejności kupowania + buty.
-6. Każdy item/runa MUSI mieć short reason (po polsku, max 80 znaków).
+${promptCatalog(data)}
+
+ZASADY:
+1. Dobierz przedmioty pod KONKRETNYCH wrogów (np. dużo CC → Mercury's Treads; dużo leczenia wroga → przedmiot z Grievous Wounds; zabójcy → przedmiot obronny).
+2. Runy: ścieżka główna + runa kluczowa z TEJ ścieżki + po jednej runie z rzędów 1, 2 i 3 tej ścieżki; ścieżka drugorzędna (inna niż główna) + 2 runy z dwóch różnych rzędów; 3 fragmenty (po jednym z rzędu).
+3. Czary: dwa z listy (dżungler bierze Smite).
+4. Build: buty + 3–4 przedmioty core w kolejności kupowania + 2–3 sytuacyjne. Jeśli champion nie może kupić butów (np. Cassiopeia), wpisz "" w boots.
+5. Każde uzasadnienie po polsku, maks. 90 znaków, z odniesieniem do wrogów.
 
 TYLKO JSON:
 {
   "myChampion": "${myChampion}",
   "lane": "${laneStr}",
-  "summary": "1-2 zdania: kim jesteś w tym matchupie (carry/peel/split etc), kluczowe zagrożenia",
-  "summoners": {
-    "primary": "Flash",
-    "secondary": "Ignite",
-    "reason": "dlaczego ten zestaw vs ten team"
-  },
+  "summary": "1–2 zdania: twoja rola w tym meczu i największe zagrożenia",
+  "summoners": { "primary": "Flash", "secondary": "Ignite", "reason": "dlaczego" },
   "runes": {
-    "primary_path": "Precision",
-    "primary_keystone": "Conqueror",
-    "primary_runes": ["Triumph", "Legend: Tenacity", "Last Stand"],
-    "secondary_path": "Resolve",
-    "secondary_runes": ["Second Wind", "Unflinching"],
+    "primary_path": "Precision", "primary_keystone": "Conqueror",
+    "primary_runes": ["Triumph", "Legend: Alacrity", "Last Stand"],
+    "secondary_path": "Resolve", "secondary_runes": ["Second Wind", "Unflinching"],
     "shards": ["Adaptive Force", "Adaptive Force", "Health Scaling"],
-    "reason": "dlaczego ten setup vs ten team"
+    "reason": "dlaczego ten zestaw przeciw tej drużynie"
   },
   "build": {
-    "boots": "Plated Steelcaps",
-    "boots_reason": "vs 4 AD na wrogu",
-    "core_items": [
-      {"name":"Eclipse","reason":"early burst i shield vs poke"},
-      {"name":"Sundered Sky","reason":"sustain vs assassinów"},
-      {"name":"Death's Dance","reason":"reduce burst od ${enemies[0] ?? "wroga"}"}
-    ],
-    "situational_items": [
-      {"name":"Maw of Malmortius","reason":"vs 2 AP na wrogu"},
-      {"name":"Guardian Angel","reason":"vs dive comp"}
-    ]
+    "boots": "Plated Steelcaps", "boots_reason": "dlaczego",
+    "core_items": [{ "name": "…", "reason": "…" }],
+    "situational_items": [{ "name": "…", "reason": "…" }]
   },
-  "matchup_tips": [
-    "tip 1 z konkretną odniesieniem do wroga (max 100 znaków)",
-    "tip 2",
-    "tip 3"
-  ],
-  "spike_timing": "kiedy jesteś najsilniejszy (np. po 2 itemach, level 11)",
-  "win_condition": "1 zdanie: jak wygrać tego matchupa"
+  "matchup_tips": ["3–4 konkretne wskazówki z nazwami wrogów, maks. 110 znaków"],
+  "spike_timing": "kiedy jesteś najsilniejszy",
+  "win_condition": "1 zdanie: jak wygrać ten mecz"
 }`;
 
   try {
     const t0 = Date.now();
-    const { text, model } = await callAI(prompt, controller.signal, 1500);
-    console.log(`[ai-coach/optimizer] ${myChampion} vs [${enemyList}] in ${Date.now() - t0}ms (${model})`);
-    const parsed = extractJSON(text);
-    const result = { ...parsed, model, generatedAt: Date.now() };
-    cache.set(cacheKey, result, 3600); // cache 1h
+    let { text, model } = await callAI(prompt, controller.signal, 1800);
+    let parsed = extractJSON(text);
+    let check = checkBuild(parsed, data);
+    if (severe(check.problems, check.build)) {
+      // jedna poprawka: pokazujemy AI, co było nie tak
+      const fix = `${prompt}\n\nTWOJA POPRZEDNIA ODPOWIEDŹ MIAŁA BŁĘDY: ${check.problems.join("; ")}. Popraw je, używając wyłącznie nazw z list. Zwróć cały JSON od nowa.`;
+      try {
+        const second = await callAI(fix, controller.signal, 1800);
+        const p2 = extractJSON(second.text);
+        const c2 = checkBuild(p2, data);
+        if (c2.problems.length < check.problems.length) {
+          parsed = p2;
+          check = c2;
+          model = second.model;
+        }
+      } catch (e: any) {
+        if (controller.signal.aborted) throw e;
+      }
+    }
+    console.log(`[ai-coach/optimizer] ${myChampion} vs [${enemyList}] in ${Date.now() - t0}ms (${model}), problemy: ${check.problems.length}`);
+    if (check.build.core.length < 2) throw new Error("Model nie podał poprawnego buildu. Spróbuj ponownie.");
+    const result = {
+      ...parsed,
+      myChampion,
+      lane: laneStr,
+      laneOpponent,
+      patch: data.patch,
+      details: check.build,
+      warnings: check.problems,
+      enemy: profile,
+      model,
+      generatedAt: Date.now(),
+    };
+    cache.set(cacheKey, result, 3600);
     res.json(result);
   } catch (err: any) {
     if (res.headersSent) return;
+    // nieudana generacja nie zużywa dziennego limitu
+    res.locals.usageFailed = true;
     const isTimeout = timedOut || err?.message?.includes("timeout") || err?.name === "AbortError";
     res.status(isTimeout ? 408 : 500).json({
       error: isTimeout ? "timeout" : "ai_error",
-      message: err?.message ?? "Unknown error",
+      message: isTimeout ? "Generowanie trwało za długo. Spróbuj ponownie." : (err?.message ?? "Nieznany błąd"),
     });
   } finally {
     clearTimeout(timeout);

@@ -73,6 +73,17 @@ export interface MetaReport {
   source: Source;
 }
 
+export interface DraftOrderProfile {
+  games: number;
+  firstPicks: { id: string; n: number; wins: number }[];
+  redOpeners: { id: string; n: number }[];
+  earlyPicks: { id: string; n: number }[];
+  latePicks: { id: string; n: number }[];
+  roleBySlot: Partial<Record<Role, number>>[];
+  bansPhase1: { id: string; n: number }[];
+  bansPhase2: { id: string; n: number }[];
+}
+
 export interface TeamProfile {
   team: string;
   games: number;
@@ -83,6 +94,7 @@ export interface TeamProfile {
   bansBy: { id: string; n: number }[];
   bansAgainst: { id: string; n: number }[];
   recent: { date: number; tournament: string; opponent: string; side: Side; win: boolean | null; picks: string[]; bans: string[]; opponentPicks: string[] }[];
+  draftOrder: DraftOrderProfile | null;
   source: Source;
 }
 

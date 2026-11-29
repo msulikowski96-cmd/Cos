@@ -9,6 +9,12 @@ export interface ProSide {
   bans: string[];
 }
 
+/** Kolejność draftu jednej strony: bany 1–5 (1–3 w pierwszej fazie, 4–5 w drugiej) i picki w kolejności wyboru. */
+export interface DraftSide {
+  bans: string[];
+  picks: { id: string; role: RoleCode | null }[];
+}
+
 export interface ProGame {
   id: string;
   /** ms */
@@ -19,6 +25,8 @@ export interface ProGame {
   blue: ProSide;
   red: ProSide;
   winner: "blue" | "red" | null;
+  /** pełna kolejność draftu, jeśli Leaguepedia ją ma */
+  draft?: { blue: DraftSide; red: DraftSide };
 }
 
 const ROLES: RoleCode[] = ["T", "J", "M", "A", "S"];
@@ -46,6 +54,29 @@ export function splitList(raw: unknown): string[] {
     .map(champFromName);
 }
 
+const ROLE_BY_NAME: Record<string, RoleCode> = { top: "T", jungle: "J", mid: "M", bot: "A", adc: "A", support: "S" };
+
+/**
+ * Kolejność draftu z PicksAndBansS7 (pola P{1,2}{B,P,R}{1..5} i PBTeam1). W tej tabeli Team1 to drużyna
+ * wymieniona pierwsza w meczu, nie zawsze niebieska — stronę ustalamy, porównując z Team1 z ScoreboardGames.
+ */
+function draftFromRow(row: Record<string, unknown>, blueTeam: string): ProGame["draft"] | undefined {
+  if (!row.P1P1 || !row.P2P1 || !row.PBTeam1) return undefined;
+  const side = (t: 1 | 2): DraftSide => ({
+    bans: [1, 2, 3, 4, 5].map((i) => {
+      const v = String(row[`P${t}B${i}`] ?? "").trim();
+      return v && v.toLowerCase() !== "none" && v !== "-" ? champFromName(v) : "";
+    }),
+    picks: [1, 2, 3, 4, 5].map((i) => ({
+      id: champFromName(String(row[`P${t}P${i}`] ?? "")),
+      role: ROLE_BY_NAME[String(row[`P${t}R${i}`] ?? "").toLowerCase()] ?? null,
+    })),
+  });
+  if (side(1).picks.some((p) => !p.id) || side(2).picks.some((p) => !p.id)) return undefined;
+  const t1Blue = norm(String(row.PBTeam1)) === norm(blueTeam);
+  return t1Blue ? { blue: side(1), red: side(2) } : { blue: side(2), red: side(1) };
+}
+
 /** Wiersz z Cargo (ScoreboardGames + Tournaments) → gra. Team1 to zawsze niebieska strona. */
 export function gameFromRow(row: Record<string, unknown>): ProGame | null {
   const t1 = String(row.Team1 ?? "").trim();
@@ -64,6 +95,7 @@ export function gameFromRow(row: Record<string, unknown>): ProGame | null {
     blue: { team: t1, picks: blue, bans: splitList(row.Team1Bans) },
     red: { team: t2, picks: red, bans: splitList(row.Team2Bans) },
     winner: w === "1" ? "blue" : w === "2" ? "red" : null,
+    draft: draftFromRow(row, t1),
   };
 }
 
@@ -215,4 +247,70 @@ export function teamsIn(games: ProGame[]): { name: string; games: number }[] {
   const m = new Map<string, number>();
   for (const g of games) for (const t of [g.blue.team, g.red.team]) m.set(t, (m.get(t) ?? 0) + 1);
   return [...m.entries()].map(([name, n]) => ({ name, games: n })).sort((a, b) => b.games - a.games || a.name.localeCompare(b.name));
+}
+
+export interface DraftOrderProfile {
+  /** gier z pełną kolejnością draftu */
+  games: number;
+  /** pierwszy pick drużyny, gdy gra po niebieskiej (B1) */
+  firstPicks: { id: string; n: number; wins: number }[];
+  /** dwa pierwsze picki po czerwonej (R1–R2) */
+  redOpeners: { id: string; n: number }[];
+  /** kto wybierany w pierwszej fazie (picki 1–3) — tego się nie boją pokazać wcześnie */
+  earlyPicks: { id: string; n: number }[];
+  /** kto wybierany w drugiej fazie (picki 4–5) — counterpicki i ukrywane postacie */
+  latePicks: { id: string; n: number }[];
+  /** która rola idzie na którym picku drużyny (1–5), w % gier */
+  roleBySlot: Partial<Record<RoleCode, number>>[];
+  bansPhase1: { id: string; n: number }[];
+  bansPhase2: { id: string; n: number }[];
+}
+
+const bump = (m: Map<string, number>, id: string) => id && m.set(id, (m.get(id) ?? 0) + 1);
+
+export function draftOrder(games: ProGame[], team: string): DraftOrderProfile | null {
+  const key = norm(team);
+  const first = new Map<string, { n: number; wins: number }>();
+  const redOpen = new Map<string, number>();
+  const early = new Map<string, number>();
+  const late = new Map<string, number>();
+  const b1 = new Map<string, number>();
+  const b2 = new Map<string, number>();
+  const slots = [0, 1, 2, 3, 4].map(() => new Map<RoleCode, number>());
+  let n = 0;
+  for (const g of games) {
+    if (!g.draft) continue;
+    const side = norm(g.blue.team) === key ? "blue" : norm(g.red.team) === key ? "red" : null;
+    if (!side) continue;
+    n++;
+    const d = g.draft[side];
+    d.picks.forEach((p, i) => {
+      bump(i < 3 ? early : late, p.id);
+      if (p.role) slots[i]!.set(p.role, (slots[i]!.get(p.role) ?? 0) + 1);
+    });
+    d.bans.forEach((id, i) => bump(i < 3 ? b1 : b2, id));
+    if (side === "blue") {
+      const f = first.get(d.picks[0]!.id) ?? { n: 0, wins: 0 };
+      f.n++;
+      if (g.winner === "blue") f.wins++;
+      first.set(d.picks[0]!.id, f);
+    } else {
+      bump(redOpen, d.picks[0]!.id);
+      bump(redOpen, d.picks[1]!.id);
+    }
+  }
+  if (!n) return null;
+  return {
+    games: n,
+    firstPicks: [...first.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.n - a.n).slice(0, 8),
+    redOpeners: top(redOpen, 8),
+    earlyPicks: top(early, 10),
+    latePicks: top(late, 10),
+    roleBySlot: slots.map((m) => {
+      const total = [...m.values()].reduce((a, b) => a + b, 0);
+      return Object.fromEntries([...m.entries()].map(([r, c]) => [r, pct(c, total)])) as Partial<Record<RoleCode, number>>;
+    }),
+    bansPhase1: top(b1, 10),
+    bansPhase2: top(b2, 10),
+  };
 }

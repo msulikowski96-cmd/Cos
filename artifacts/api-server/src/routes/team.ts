@@ -5,13 +5,16 @@
 //   GET  /pro/teams?league&days — drużyny ligi
 //   GET  /pro/team?league&days&team — profil drużyny pro (picki według ról, bany, ostatnie gry)
 //   GET/PUT /workspace          — zapisany skład, rywale, plany banów i seria (wymaga logowania)
+//   POST /reports               — zapisz kopię raportu przed meczem i zwróć link (wymaga logowania)
+//   GET  /reports/:token        — raport z linku (publiczny dla każdego z linkiem)
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { requireAuth } from "../middlewares/auth";
 import * as riot from "../team/riot";
 import { summarizePlayer } from "../team/player";
 import { LEAGUES, LeaguepediaError, leagueGames } from "../team/leaguepedia";
-import { aggregateMeta, teamProfile, teamsIn } from "../team/pro-meta";
+import { aggregateMeta, draftOrder, teamProfile, teamsIn } from "../team/pro-meta";
 import { WorkspaceError, loadWorkspace, saveWorkspace } from "../team/store";
+import { ReportError, createReport, getReport } from "../team/reports";
 
 const router = Router();
 
@@ -112,7 +115,7 @@ router.get("/pro/team", limit(30, 60_000), async (req, res) => {
   const profile = teamProfile(list, team);
   if (!profile.games) return void res.status(404).json({ error: "Ta drużyna nie grała w wybranej lidze w tym okresie." });
   res.set("Cache-Control", "public, max-age=900");
-  res.json({ ...profile, source: SOURCE });
+  res.json({ ...profile, draftOrder: draftOrder(list, team), source: SOURCE });
 });
 
 router.get("/workspace", requireAuth, async (req, res) => {
@@ -131,6 +134,28 @@ router.put("/workspace", requireAuth, limit(60, 60_000), async (req, res) => {
     if (e instanceof WorkspaceError) return void res.status(e.status).json({ error: e.message });
     req.log?.error?.({ err: e }, "team workspace save");
     res.status(503).json({ error: "Nie udało się zapisać. Spróbuj ponownie." });
+  }
+});
+
+router.post("/reports", requireAuth, limit(20, 60 * 60_000), async (req, res) => {
+  try {
+    res.status(201).json(await createReport(req.user!.uid, req.body));
+  } catch (e) {
+    if (e instanceof ReportError) return void res.status(e.status).json({ error: e.message });
+    req.log?.error?.({ err: e }, "team report create");
+    res.status(503).json({ error: "Nie udało się zapisać raportu. Spróbuj ponownie." });
+  }
+});
+
+router.get("/reports/:token", limit(120, 60_000), async (req, res) => {
+  try {
+    const report = await getReport(String(req.params.token));
+    if (!report) return void res.status(404).json({ error: "Nie ma takiego raportu albo link wygasł." });
+    res.set("X-Robots-Tag", "noindex");
+    res.json(report);
+  } catch (e) {
+    req.log?.error?.({ err: e }, "team report get");
+    res.status(503).json({ error: "Nie udało się wczytać raportu." });
   }
 });
 

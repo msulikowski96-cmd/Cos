@@ -11,6 +11,7 @@ import cardRouter from "./card";
 import adminRouter from "./admin";
 import draftRouter from "./draft";
 import teamRouter from "./team";
+import tierRouter from "./tier";
 import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -31,6 +32,9 @@ router.use("/draft", draftRouter);
 
 // Strefa trenera: meta pro publiczna; gracze i zapis przestrzeni same wymagają logowania.
 router.use("/team", teamRouter);
+
+// Tier lista z własnych meczów (publiczna).
+router.use("/tier", tierRouter);
 
 // All other API requires authentication
 router.use(requireAuth);

@@ -10,7 +10,8 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { generalLimit } from "./middlewares/rateLimit";
 import { attachUser } from "./middlewares/auth";
-import { sitemapXml } from "@workspace/content";
+import { sitemapXml, tierListPage } from "@workspace/content";
+import { tierPageData } from "./tier/service";
 import { renderIndexHtml } from "./lib/seo-html";
 
 const app: Express = express();
@@ -69,10 +70,12 @@ if (process.env.NODE_ENV === "production") {
       res.type("application/xml").set("Cache-Control", "public, max-age=3600").send(sitemapXml());
     });
     app.use(express.static(clientDist, { index: false, maxAge: "1h" }));
-    app.get("/{*splat}", (req, res, next) => {
+    app.get("/{*splat}", async (req, res, next) => {
       if (req.path.startsWith("/api/")) return next();
       // Każdy adres dostaje własny tytuł, opis i treść (dla robotów); React przejmuje stronę po załadowaniu.
-      const { status, html } = renderIndexHtml(template, req.path);
+      // Tier lista ma w HTML aktualne dane z bazy.
+      const override = req.path.replace(/\/+$/, "") === "/tier-lista" ? tierListPage(await tierPageData()) : undefined;
+      const { status, html } = renderIndexHtml(template, req.path, override);
       res.status(status).type("html").set("Cache-Control", "no-cache").send(html);
     });
   } else {
