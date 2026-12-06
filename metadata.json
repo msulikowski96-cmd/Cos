@@ -1,0 +1,8 @@
+{
+  "name": "Nexus Draft",
+  "description": "Analizator graczy League of Legends, symulator draftu 5v5, Live Game, Optymalizator buildow i Trener AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
