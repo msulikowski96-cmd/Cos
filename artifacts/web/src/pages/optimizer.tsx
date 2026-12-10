@@ -1,589 +1,425 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+// Kalkulator buildu: czary, runy i przedmioty pod konkretny skład wroga. Składy wybiera się jak w analizatorze draftu;
+// profil drużyny wroga liczymy od razu (bez AI), a build od AI serwer sprawdza z danymi bieżącego patcha.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Search, X, Sparkles, Zap, Shield, Sword, Target, Loader2, Trophy } from "lucide-react";
-import { getDDBase } from "@/lib/constants";
+import { AlertTriangle, Check, Clipboard, Eraser, Loader2, Shield, Sparkles, Swords, Target, Trophy, Zap } from "lucide-react";
 import { OPTIMIZER, renderMarkup } from "@workspace/content";
+import { CHAMP_BY_ID, ROLES, ROLE_LABEL, analyzeDraft, decodeDraft, emptyDraft, enemyProfile, type Draft, type Role } from "@workspace/draft-core";
+import { DraftBoard, type SlotRef } from "@/draft/components/DraftBoard";
+import { ChampionPicker } from "@/draft/components/ChampionPicker";
+import { ChampIcon } from "@/draft/components/ChampIcon";
+import { DamageBar } from "@/draft/components/Charts";
+import { useAuth } from "@/hooks/useAuth";
 import { usePageTitle } from "@/lib/usePageTitle";
 
-const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
-
-type ChampEntry = { id: string; name: string };
-
-const LANES = [
-  { id: "TOP", label: "Top", icon: "🛡" },
-  { id: "JUNGLE", label: "Jungla", icon: "🌲" },
-  { id: "MID", label: "Mid", icon: "✨" },
-  { id: "BOTTOM", label: "ADC", icon: "🏹" },
-  { id: "SUPPORT", label: "Support", icon: "💖" },
-];
-
-type OptimizerResponse = {
+interface ItemOut {
+  id: string;
+  name: string;
+  en: string;
+  icon: string;
+  gold: number;
+  reason: string;
+}
+interface RuneOut {
+  name: string;
+  en: string;
+  icon: string;
+}
+interface Result {
   myChampion: string;
   lane: string;
+  laneOpponent: string | null;
+  patch: string;
   summary: string;
-  summoners: { primary: string; secondary: string; reason: string };
-  runes: {
-    primary_path: string;
-    primary_keystone: string;
-    primary_runes: string[];
-    secondary_path: string;
-    secondary_runes: string[];
-    shards: string[];
-    reason: string;
-  };
-  build: {
-    boots: string;
-    boots_reason: string;
-    core_items: { name: string; reason: string }[];
-    situational_items: { name: string; reason: string }[];
-  };
+  summoners: { reason: string };
+  runes: { reason: string };
   matchup_tips: string[];
   spike_timing: string;
   win_condition: string;
-};
-
-function ChampPicker({
-  champions,
-  selected,
-  onSelect,
-  onClose,
-  title,
-}: {
-  champions: ChampEntry[];
-  selected: string | null;
-  onSelect: (id: string | null) => void;
-  onClose: () => void;
-  title: string;
-}) {
-  const [query, setQuery] = useState("");
-  const filtered = useMemo(() => {
-    const q = query.toLowerCase().trim();
-    if (!q) return champions;
-    return champions.filter((c) => c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
-  }, [champions, query]);
-
-  return (
-    <motion.div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      onClick={onClose}
-    >
-      <motion.div
-        className="bg-card border border-border rounded-lg w-full max-w-3xl max-h-[80vh] flex flex-col shadow-xl"
-        initial={{ scale: 0.95, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between p-4 border-b border-border">
-          <div className="font-bold text-lg" style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>{title}</div>
-          <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="w-5 h-5" /></button>
-        </div>
-        <div className="p-3 border-b border-border">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)}
-              placeholder="Szukaj championa..."
-              className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded outline-none focus:border-primary text-sm" />
-          </div>
-        </div>
-        <div className="flex-1 overflow-y-auto p-3">
-          {selected && (
-            <button
-              onClick={() => { onSelect(null); onClose(); }}
-              className="mb-2 text-xs text-destructive hover:underline"
-            >× Wyczyść wybór</button>
-          )}
-          <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-9 lg:grid-cols-10 gap-1.5">
-            {filtered.map((c) => (
-              <button key={c.id}
-                onClick={() => { onSelect(c.id); onClose(); }}
-                className="flex flex-col items-center gap-1 p-1 rounded hover:bg-muted transition-colors"
-                style={selected === c.id ? { background: "#262418", outline: "2px solid #d2ad62" } : {}}
-              >
-                <img src={`${getDDBase()}/champion/${c.id}.png`} alt={c.name}
-                  className="w-12 h-12 rounded"
-                  loading="lazy"
-                  onError={(e) => { e.currentTarget.style.opacity = "0.3"; }} />
-                <span className="text-[10px] truncate w-full text-center" title={c.name}>{c.name}</span>
-              </button>
-            ))}
-          </div>
-          {filtered.length === 0 && (
-            <div className="text-center text-muted-foreground py-12 text-sm">Brak wyników</div>
-          )}
-        </div>
-      </motion.div>
-    </motion.div>
-  );
+  details: {
+    patch: string;
+    boots: ItemOut | null;
+    core: ItemOut[];
+    situational: ItemOut[];
+    runes: {
+      primary: { name: string; icon: string; keystone: RuneOut | null; runes: RuneOut[] } | null;
+      secondary: { name: string; icon: string; runes: RuneOut[] } | null;
+      shards: string[];
+    };
+    summoners: RuneOut[];
+    dropped: string[];
+  };
+  warnings: string[];
 }
 
-function ChampSlot({
-  champion, label, champions, onClick, size = 64,
-}: {
-  champion: string | null;
-  label: string;
-  champions: ChampEntry[];
-  onClick: () => void;
-  size?: number;
-}) {
-  const champ = champions.find((c) => c.id === champion);
-  return (
-    <button onClick={onClick} className="flex flex-col items-center gap-1 group">
-      <div
-        className="rounded-lg border-2 transition-all flex items-center justify-center overflow-hidden"
-        style={{
-          width: size, height: size,
-          borderColor: champion ? "#d2ad62" : "#233047",
-          background: champion ? "transparent" : "#172031",
-          boxShadow: champion ? "0 0 0 2px #6b5a35" : "none",
-        }}
-      >
-        {champ ? (
-          <img src={`${getDDBase()}/champion/${champ.id}.png`} alt={champ.name} className="w-full h-full object-cover"
-            onError={(e) => { e.currentTarget.style.opacity = "0.3"; }} />
-        ) : (
-          <span className="text-3xl text-muted-foreground/40 group-hover:text-muted-foreground">+</span>
-        )}
-      </div>
-      <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground"
-        style={{ fontFamily: "'Rajdhani', sans-serif" }}>{label}</span>
-    </button>
-  );
+/** Adres z analizatora draftu: #d-…(20 slotów)&rola=M&strona=red */
+function readHash(): { draft: Draft; role: Role } | null {
+  const [d, ...params] = location.hash.replace(/^#/, "").split("&");
+  const draft = d ? decodeDraft(d) : null;
+  if (!draft) return null;
+  const q = new URLSearchParams(params.join("&"));
+  const role = (ROLES as string[]).includes(q.get("rola") ?? "") ? (q.get("rola") as Role) : "M";
+  // „moja drużyna” to zawsze lewa (niebieska) kolumna
+  if (q.get("strona") === "red") [draft.blue, draft.red, draft.blueBans, draft.redBans] = [draft.red, draft.blue, draft.redBans, draft.blueBans];
+  return { draft, role };
 }
 
-const RUNE_PATH_COLOR: Record<string, string> = {
-  Precision: "#C8AA6E",
-  Domination: "#CA3E3F",
-  Sorcery: "#9AAEFF",
-  Resolve: "#4D8B7C",
-  Inspiration: "#49AAB9",
-};
+const gold = (n: number) => n.toLocaleString("pl-PL");
 
 export default function OptimizerPage() {
   usePageTitle(`${OPTIMIZER.title} LoL`);
   const info = useMemo(() => renderMarkup(OPTIMIZER.body).html, []);
-
-  const [champions, setChampions] = useState<ChampEntry[]>([]);
-  const [myChamp, setMyChamp] = useState<string | null>(null);
-  const [enemies, setEnemies] = useState<(string | null)[]>([null, null, null, null, null]);
-  const [allies, setAllies] = useState<(string | null)[]>([null, null, null, null]);
-  const [lane, setLane] = useState<string>("MID");
-
-  const [pickerOpen, setPickerOpen] = useState<{ slot: "my" | "enemy" | "ally"; index: number } | null>(null);
-
+  const { user, usage, refresh } = useAuth();
+  const initial = useMemo(readHash, []);
+  const [draft, setDraft] = useState<Draft>(initial?.draft ?? emptyDraft());
+  const [role, setRole] = useState<Role>(initial?.role ?? "M");
+  const [picking, setPicking] = useState<SlotRef | null>(null);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<OptimizerResponse | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
-
+  const [copied, setCopied] = useState(false);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    fetch(`https://ddragon.leagueoflegends.com/api/versions.json`)
-      .then((r) => r.json())
-      .then((versions: string[]) => {
-        const v = versions[0];
-        return fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/en_US/champion.json`);
-      })
-      .then((r) => r.json())
-      .then((d: any) => {
-        const list: ChampEntry[] = Object.values(d.data).map((c: any) => ({ id: c.id, name: c.name }));
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        setChampions(list);
-      })
-      .catch(() => {});
-  }, []);
+  const roleIdx = ROLES.indexOf(role);
+  const me = draft.blue[roleIdx] ?? null;
+  const analysis = useMemo(() => analyzeDraft(draft), [draft]);
+  const profile = useMemo(() => enemyProfile(draft.red), [draft.red]);
+  const enemyCount = draft.red.filter(Boolean).length;
+  // admin nie ma dziennego limitu (serwer go pomija)
+  const left = usage && !user?.isAdmin ? usage.optimizer.limit - usage.optimizer.used : null;
+  const canGenerate = !!user && !!me && enemyCount > 0 && !loading && left !== 0;
 
-  const enemyCount = enemies.filter(Boolean).length;
-  const canGenerate = !!myChamp && enemyCount > 0 && !loading;
+  const setSlot = (ref: SlotRef, id: string | null) => {
+    setDraft((prev) => {
+      const next = structuredClone(prev);
+      const arr = ref.kind === "pick" ? next[ref.side] : ref.side === "blue" ? next.blueBans : next.redBans;
+      arr[ref.index] = id;
+      return next;
+    });
+    setResult(null);
+  };
+  const closePicker = useCallback(() => setPicking(null), []);
 
-  async function handleGenerate() {
-    if (!canGenerate) return;
+  async function generate() {
+    if (!canGenerate || !me) return;
     setLoading(true);
     setError(null);
     setResult(null);
-
     try {
-      const myChampName = champions.find((c) => c.id === myChamp)?.name ?? myChamp;
-      const enemyNames = enemies.filter(Boolean).map((id) => champions.find((c) => c.id === id)?.name ?? id);
-      const allyNames = allies.filter(Boolean).map((id) => champions.find((c) => c.id === id)?.name ?? id);
-
-      const res = await fetch(`${BASE_URL}/api/coach/optimizer`, {
+      const res = await fetch("/api/coach/optimizer", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ myChampion: myChampName, lane, allies: allyNames, enemies: enemyNames }),
+        body: JSON.stringify({ champion: me, role, allyIds: draft.blue.filter((c, i) => c && i !== roleIdx), enemyIds: draft.red }),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body?.message ?? `Błąd ${res.status}`);
-      }
-      const data = (await res.json()) as OptimizerResponse;
-      setResult(data);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.message ?? `Błąd serwera (${res.status}).`);
+      setResult(body as Result);
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
-    } catch (e: any) {
-      setError(e?.message ?? "Nieznany błąd");
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       setLoading(false);
+      refresh().catch(() => {});
     }
   }
 
-  function reset() {
-    setMyChamp(null);
-    setEnemies([null, null, null, null, null]);
-    setAllies([null, null, null, null]);
-    setResult(null);
-    setError(null);
-  }
-
-  const currentSelected =
-    pickerOpen?.slot === "my" ? myChamp
-    : pickerOpen?.slot === "enemy" ? enemies[pickerOpen.index]
-    : pickerOpen?.slot === "ally" ? allies[pickerOpen.index]
-    : null;
-
-  function handlePickerSelect(id: string | null) {
-    if (!pickerOpen) return;
-    if (pickerOpen.slot === "my") setMyChamp(id);
-    else if (pickerOpen.slot === "enemy") {
-      setEnemies((arr) => arr.map((v, i) => (i === pickerOpen.index ? id : v)));
-    } else if (pickerOpen.slot === "ally") {
-      setAllies((arr) => arr.map((v, i) => (i === pickerOpen.index ? id : v)));
+  const copyBuild = async () => {
+    if (!result) return;
+    const d = result.details;
+    const text = [
+      `${CHAMP_BY_ID[me ?? ""]?.name ?? result.myChampion} (${ROLE_LABEL[role]}) — patch ${d.patch}`,
+      `Czary: ${d.summoners.map((s) => s.name).join(" + ")}`,
+      `Runy: ${d.runes.primary?.keystone?.name ?? "?"} (${d.runes.primary?.name}) — ${d.runes.primary?.runes.map((r) => r.name).join(", ")}; ${d.runes.secondary?.name}: ${d.runes.secondary?.runes.map((r) => r.name).join(", ")}`,
+      `Build: ${[d.boots?.name, ...d.core.map((i) => i.name)].filter(Boolean).join(" → ")}`,
+      d.situational.length ? `Sytuacyjnie: ${d.situational.map((i) => i.name).join(", ")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      window.prompt?.("Skopiuj build:", text);
     }
-  }
+  };
+
+  useEffect(() => {
+    if (initial) history.replaceState(null, "", location.pathname);
+  }, [initial]);
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-6xl mx-auto px-4 py-6">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <Link href="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-4 h-4" /> Strona główna
+    <div className="nd gutter mx-auto flex min-h-full max-w-6xl flex-col gap-4 pb-10 pt-4 sm:gap-5 sm:pt-6">
+      <header>
+        <div className="eyebrow !text-gold">Czary, runy i przedmioty pod skład wroga</div>
+        <h1 className="font-display text-[2.6rem] font-extrabold uppercase leading-[0.9] tracking-wide sm:text-6xl">
+          Optymalizator <span className="text-gold">buildu i run</span>
+        </h1>
+        <p className="mt-2 max-w-[62ch] text-sm text-subtle">{OPTIMIZER.lead}</p>
+      </header>
+
+      <section className="section">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="eyebrow">Twoja rola</span>
+          {ROLES.map((r) => (
+            <button key={r} onClick={() => (setRole(r), setResult(null))} aria-pressed={role === r} className={`btn !px-3 !py-1.5 !text-xs ${role === r ? "!border-gold !bg-gold-soft !text-gold" : ""}`}>
+              {ROLE_LABEL[r]}
+            </button>
+          ))}
+          <button className="btn ml-auto !px-3 !py-1.5 !text-xs" onClick={() => (setDraft(emptyDraft()), setResult(null), setError(null))}>
+            <Eraser size={14} /> Wyczyść
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-subtle">
+          Kliknij slot <strong className="text-text">{ROLE_LABEL[role]}</strong> po lewej, żeby wybrać swojego championa, i dodaj wrogów po prawej (im więcej, tym trafniejszy build). Sojusznicy są opcjonalni. Skład możesz też przenieść z{" "}
+          <Link href="/draft" className="text-gold underline">
+            analizatora draftu
           </Link>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-            AI Coach
-          </div>
-        </div>
+          .
+        </p>
+      </section>
 
-        <div className="text-center mb-8">
-          <h1 className="text-4xl md:text-5xl font-black tracking-tight mb-2" style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>
-            <Sparkles className="w-8 h-8 inline-block mr-2 text-primary" />
-            {OPTIMIZER.title}
-          </h1>
-          <p className="text-muted-foreground text-sm md:text-base">
-            {OPTIMIZER.lead}
-          </p>
-        </div>
+      <DraftBoard draft={draft} blue={analysis.blue} red={analysis.red} mySide="blue" myChampion={me} onOpen={setPicking} onClear={(ref) => setSlot(ref, null)} />
 
-        {/* Picker section */}
-        <div className="bg-card border border-border rounded-lg p-4 md:p-6 mb-6 shadow-sm">
-          {/* My champion + Lane */}
-          <div className="flex flex-col md:flex-row items-center justify-center gap-6 mb-6 pb-6 border-b border-border">
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-widest text-primary" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-                Twój bohater
-              </span>
-              <ChampSlot champion={myChamp} label="Wybierz" champions={champions}
-                onClick={() => setPickerOpen({ slot: "my", index: 0 })} size={96} />
-            </div>
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-                Linia
-              </span>
-              <div className="flex gap-1 flex-wrap justify-center">
-                {LANES.map((l) => (
-                  <button key={l.id} onClick={() => setLane(l.id)}
-                    className="px-3 py-2 rounded text-xs font-bold uppercase tracking-wide transition-colors border"
-                    style={{
-                      background: lane === l.id ? "#d2ad62" : "transparent",
-                      color: lane === l.id ? "white" : "#a8b0bf",
-                      borderColor: lane === l.id ? "#d2ad62" : "#233047",
-                      fontFamily: "'Rajdhani', sans-serif",
-                    }}
-                  >
-                    <span className="mr-1">{l.icon}</span>{l.label}
-                  </button>
-                ))}
+      {enemyCount > 0 && (
+        <section className="section">
+          <div className="eyebrow">Bez AI, z ocen championów</div>
+          <h2 className="mb-3 mt-0.5 text-xl font-bold uppercase tracking-wide">Czego potrzebujesz przeciw tej drużynie</h2>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <div className="flex flex-col gap-2">
+              <DamageBar team={analysis.red} color="var(--red)" label="Obrażenia wroga" />
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle">
+                <span>
+                  Kontrola tłumu: <strong className="num text-text">{profile.cc}</strong>/15
+                </span>
+                <span>
+                  Poke: <strong className="num text-text">{profile.poke}</strong>/15
+                </span>
               </div>
             </div>
-          </div>
-
-          {/* Enemies */}
-          <div className="mb-6">
-            <div className="text-xs font-bold uppercase tracking-widest text-destructive mb-3 text-center"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-              Wrogowie ({enemyCount}/5) — wybierz przynajmniej jednego
-            </div>
-            <div className="flex justify-center gap-3 flex-wrap">
-              {enemies.map((c, i) => (
-                <ChampSlot key={i} champion={c} label={`Wróg ${i + 1}`} champions={champions}
-                  onClick={() => setPickerOpen({ slot: "enemy", index: i })} />
-              ))}
+            <div className="flex flex-col gap-2">
+              {profile.needs.length ? (
+                profile.needs.map((n) => (
+                  <div key={n.id} className="rounded-[10px] border border-line px-3 py-2">
+                    <div className="font-label text-sm font-bold uppercase tracking-wide text-gold">{n.title}</div>
+                    <p className="text-sm text-subtle">{n.text}</p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-subtle">Dodaj co najmniej dwóch wrogów, żeby zobaczyć, czego potrzebujesz.</p>
+              )}
             </div>
           </div>
+        </section>
+      )}
 
-          {/* Allies (optional) */}
-          <div className="mb-2">
-            <div className="text-xs font-bold uppercase tracking-widest text-primary mb-3 text-center"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-              Sojusznicy (opcjonalne)
-            </div>
-            <div className="flex justify-center gap-3 flex-wrap">
-              {allies.map((c, i) => (
-                <ChampSlot key={i} champion={c} label={`Ally ${i + 1}`} champions={champions}
-                  onClick={() => setPickerOpen({ slot: "ally", index: i })} size={56} />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Action buttons */}
-        <div className="flex justify-center gap-3 mb-8">
-          <button onClick={handleGenerate} disabled={!canGenerate}
-            className="search-btn px-8 py-3 inline-flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
-            {loading ? "Generuję..." : "Wygeneruj Build"}
-          </button>
-          <button onClick={reset} disabled={loading}
-            className="px-6 py-3 border border-border rounded text-sm font-bold uppercase tracking-wide hover:bg-muted disabled:opacity-40"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-            Wyczyść
-          </button>
-        </div>
-
-        {/* Error */}
-        {error && (
-          <div className="bg-destructive/10 border border-destructive/30 text-destructive p-4 rounded mb-6 text-sm">
-            <div className="font-bold mb-1">Błąd generowania</div>
-            <div>{error}</div>
-          </div>
-        )}
-
-        {/* Result */}
-        <div ref={resultRef}>
-          {result && <OptimizerResult result={result} champions={champions} myChampId={myChamp} />}
-        </div>
-
-        {!result && !loading && (
-          <div className="text-center text-muted-foreground text-sm py-8 px-4 max-w-xl mx-auto">
-            <p className="mb-2">💡 <strong>Wskazówka:</strong> AI bierze pod uwagę KONKRETNYCH wrogów</p>
-            <p className="text-xs">Im więcej wrogów wybierzesz, tym lepsza rekomendacja. Sojusznicy są opcjonalni, ale poprawiają wybór runy/sumonów (np. heal vs heal).</p>
-          </div>
-        )}
-
-        {/* Opis narzędzia — ten sam tekst dostaje robot wyszukiwarki, więc strona nie jest samym formularzem. */}
-        <section className="prose-custom mx-auto mt-10 max-w-3xl border-t border-border pt-8" aria-label="O optymalizatorze" dangerouslySetInnerHTML={{ __html: info }} />
+      <div className="flex flex-col items-center gap-2">
+        <button onClick={generate} disabled={!canGenerate} className="btn btn-gold !px-8 !py-3 !text-base">
+          {loading ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
+          {loading ? "Układam build… (ok. 20–40 s)" : "Ułóż build z AI"}
+        </button>
+        {!user ? (
+          <p className="text-sm text-subtle">
+            Build z AI wymaga konta (limit dzienny).{" "}
+            <Link href="/auth" className="font-bold text-gold underline">
+              Zaloguj się
+            </Link>
+            . Analiza wroga powyżej działa bez logowania.
+          </p>
+        ) : !me ? (
+          <p className="text-sm text-subtle">Wybierz swojego championa w slocie {ROLE_LABEL[role]}.</p>
+        ) : !enemyCount ? (
+          <p className="text-sm text-subtle">Dodaj co najmniej jednego wroga.</p>
+        ) : left === 0 ? (
+          <p className="text-sm text-warn">Wykorzystałeś dzisiejszy limit buildów z AI. Limit odnawia się o północy UTC.</p>
+        ) : left !== null ? (
+          <p className="text-xs text-subtle">Pozostało dziś: {left} z {usage!.optimizer.limit}. Nieudana próba się nie liczy.</p>
+        ) : null}
       </div>
 
-      <AnimatePresence>
-        {pickerOpen && (
-          <ChampPicker
-            champions={champions}
-            selected={currentSelected}
-            onSelect={handlePickerSelect}
-            onClose={() => setPickerOpen(null)}
-            title={
-              pickerOpen.slot === "my" ? "Wybierz swojego bohatera"
-              : pickerOpen.slot === "enemy" ? `Wybierz wroga ${pickerOpen.index + 1}`
-              : `Wybierz sojusznika ${pickerOpen.index + 1}`
-            }
-          />
-        )}
-      </AnimatePresence>
+      {error && (
+        <div className="flex items-start gap-2 rounded-[10px] border px-3 py-2 text-sm" style={{ borderColor: "color-mix(in srgb, var(--bad) 45%, transparent)" }}>
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-bad" /> {error}
+        </div>
+      )}
+
+      <div ref={resultRef}>{result && <BuildResult r={result} me={me} onCopy={copyBuild} copied={copied} />}</div>
+
+      <section className="prose-custom mx-auto mt-6 w-full max-w-3xl border-t border-line pt-8" aria-label="O optymalizatorze" dangerouslySetInnerHTML={{ __html: info }} />
+
+      {picking && (
+        <ChampionPicker
+          draft={draft}
+          target={picking}
+          title={picking.kind === "pick" && picking.side === "blue" && picking.index === roleIdx ? `Twój champion · ${ROLE_LABEL[role]}` : undefined}
+          onClose={closePicker}
+          onPick={(id) => {
+            setSlot(picking, id);
+            setPicking(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function OptimizerResult({ result, champions, myChampId }: { result: OptimizerResponse; champions: ChampEntry[]; myChampId: string | null }) {
-  const myChamp = champions.find((c) => c.id === myChampId);
-  const pathColor = RUNE_PATH_COLOR[result.runes.primary_path] ?? "#888";
-
+function Card({ icon, title, children, className = "" }: { icon: React.ReactNode; title: string; children: React.ReactNode; className?: string }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-      className="space-y-4"
-    >
-      {/* Header summary */}
-      <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
-        <div className="flex items-center gap-4 mb-3">
-          {myChamp && (
-            <img src={`${getDDBase()}/champion/${myChamp.id}.png`} alt={myChamp.name}
-              className="w-16 h-16 rounded border-2" style={{ borderColor: "#d2ad62" }} />
-          )}
-          <div className="flex-1">
-            <h2 className="text-2xl font-black" style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>
-              {result.myChampion} <span className="text-sm font-normal text-muted-foreground">— {result.lane}</span>
-            </h2>
-            <p className="text-sm text-muted-foreground">{result.summary}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 mt-3">
-          <Badge color="#d2ad62" icon="⚡">Spike: {result.spike_timing}</Badge>
-          <Badge color="#46c08a" icon="🏆">Win: {result.win_condition}</Badge>
-        </div>
+    <section className={`section ${className}`}>
+      <h3 className="mb-3 flex items-center gap-2 text-lg font-bold uppercase tracking-wide">
+        <span className="text-gold">{icon}</span> {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Icon({ src, alt, size = 40, round }: { src: string; alt: string; size?: number; round?: boolean }) {
+  return <img src={src} alt={alt} width={size} height={size} loading="lazy" className={`shrink-0 border border-line ${round ? "rounded-full" : "rounded-[8px]"}`} style={{ width: size, height: size }} onError={(e) => (e.currentTarget.style.visibility = "hidden")} />;
+}
+
+function ItemRow({ item, n }: { item: ItemOut; n?: number }) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-[10px] border border-line p-2">
+      <div className="relative">
+        <Icon src={item.icon} alt={item.name} size={44} />
+        {n !== undefined && <span className="absolute -left-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-gold font-label text-xs font-bold text-ink">{n}</span>}
       </div>
-
-      {/* Summoners + Runes */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Summoners */}
-        <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
-          <SectionHeader icon={<Zap className="w-5 h-5" />} title="Sumony" color="#d2ad62" />
-          <div className="flex items-center gap-3 mb-3">
-            <SummonerBadge name={result.summoners.primary} />
-            <span className="text-2xl text-muted-foreground/40">+</span>
-            <SummonerBadge name={result.summoners.secondary} />
-          </div>
-          <p className="text-xs text-muted-foreground italic">{result.summoners.reason}</p>
+      <div className="min-w-0 leading-snug">
+        <div className="font-semibold">
+          {item.name} <span className="num text-xs text-subtle">{gold(item.gold)} złota</span>
         </div>
-
-        {/* Runes */}
-        <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
-          <SectionHeader icon={<Shield className="w-5 h-5" />} title="Runy" color={pathColor} />
-          <div className="space-y-3">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-                Główna: <span style={{ color: pathColor }}>{result.runes.primary_path}</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <RunePill name={result.runes.primary_keystone} highlight color={pathColor} />
-                {result.runes.primary_runes.map((r, i) => <RunePill key={i} name={r} color={pathColor} />)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-                Drugorzędna: <span style={{ color: RUNE_PATH_COLOR[result.runes.secondary_path] ?? "#666" }}>{result.runes.secondary_path}</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {result.runes.secondary_runes.map((r, i) => <RunePill key={i} name={r} color={RUNE_PATH_COLOR[result.runes.secondary_path] ?? "#666"} />)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-                Fragmenty
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {result.runes.shards.map((r, i) => <RunePill key={i} name={r} small />)}
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground italic pt-1 border-t border-border">{result.runes.reason}</p>
-          </div>
-        </div>
+        {item.name !== item.en && <div className="text-[0.7rem] text-subtle">{item.en}</div>}
+        {item.reason && <p className="mt-0.5 text-xs text-subtle">{item.reason}</p>}
       </div>
+    </div>
+  );
+}
 
-      {/* Build */}
-      <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
-        <SectionHeader icon={<Sword className="w-5 h-5" />} title="Build" color="#e8a93c" />
-
-        <div className="mb-4">
-          <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2" style={{ fontFamily: "'Rajdhani', sans-serif" }}>Buty</div>
-          <ItemCard name={result.build.boots} reason={result.build.boots_reason} />
-        </div>
-
-        <div className="mb-4">
-          <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-            Core (kolejność kupowania)
+function BuildResult({ r, me, onCopy, copied }: { r: Result; me: string | null; onCopy: () => void; copied: boolean }) {
+  const d = r.details;
+  return (
+    <div className="rise flex flex-col gap-4">
+      <section className="section">
+        <div className="flex flex-wrap items-start gap-3">
+          {me && <ChampIcon id={me} size={64} />}
+          <div className="min-w-0 flex-1">
+            <div className="eyebrow">
+              Patch {d.patch}
+              {r.laneOpponent ? ` · na linii przeciw ${r.laneOpponent}` : ""}
+            </div>
+            <h2 className="text-2xl font-bold uppercase tracking-wide">{CHAMP_BY_ID[me ?? ""]?.name ?? r.myChampion}</h2>
+            <p className="mt-1 text-sm text-subtle">{r.summary}</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {result.build.core_items.map((item, i) => (
-              <div key={i} className="relative">
-                <ItemCard name={item.name} reason={item.reason} />
-                <div className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
-                  {i + 1}
-                </div>
+          <button className="btn !py-1.5 !text-xs" onClick={onCopy}>
+            {copied ? <Check size={14} /> : <Clipboard size={14} />} {copied ? "Skopiowano" : "Kopiuj build"}
+          </button>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="rounded-[10px] border border-line px-3 py-2 text-sm">
+            <div className="eyebrow mb-0.5 flex items-center gap-1.5 !text-gold">
+              <Zap size={13} /> Kiedy jesteś najsilniejszy
+            </div>
+            {r.spike_timing}
+          </div>
+          <div className="rounded-[10px] border border-line px-3 py-2 text-sm">
+            <div className="eyebrow mb-0.5 flex items-center gap-1.5 !text-good">
+              <Trophy size={13} /> Jak wygrać
+            </div>
+            {r.win_condition}
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card icon={<Zap size={18} />} title="Czary przywoływacza">
+          <div className="flex gap-4">
+            {d.summoners.map((s) => (
+              <div key={s.en} className="flex flex-col items-center gap-1 text-xs font-semibold">
+                <Icon src={s.icon} alt={s.name} size={48} />
+                {s.name}
               </div>
             ))}
           </div>
-        </div>
+          {r.summoners?.reason && <p className="mt-3 text-sm text-subtle">{r.summoners.reason}</p>}
+        </Card>
 
-        {result.build.situational_items?.length > 0 && (
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-              Sytuacyjne (zamień zależnie od gry)
+        <Card icon={<Shield size={18} />} title="Runy">
+          {d.runes.primary && (
+            <div className="mb-3">
+              <div className="eyebrow mb-1.5 flex items-center gap-1.5">
+                <Icon src={d.runes.primary.icon} alt="" size={18} round /> {d.runes.primary.name}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {d.runes.primary.keystone && (
+                  <span className="flex items-center gap-1.5 rounded-[8px] border border-gold/60 bg-gold-soft py-0.5 pl-0.5 pr-2 text-sm font-bold">
+                    <Icon src={d.runes.primary.keystone.icon} alt="" size={34} round /> {d.runes.primary.keystone.name}
+                  </span>
+                )}
+                {d.runes.primary.runes.map((x) => (
+                  <span key={x.en} className="flex items-center gap-1.5 rounded-[8px] border border-line py-0.5 pl-0.5 pr-2 text-xs">
+                    <Icon src={x.icon} alt="" size={24} round /> {x.name}
+                  </span>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {result.build.situational_items.map((item, i) => (
-                <ItemCard key={i} name={item.name} reason={item.reason} />
+          )}
+          {d.runes.secondary && (
+            <div className="mb-3">
+              <div className="eyebrow mb-1.5 flex items-center gap-1.5">
+                <Icon src={d.runes.secondary.icon} alt="" size={18} round /> {d.runes.secondary.name}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {d.runes.secondary.runes.map((x) => (
+                  <span key={x.en} className="flex items-center gap-1.5 rounded-[8px] border border-line py-0.5 pl-0.5 pr-2 text-xs">
+                    <Icon src={x.icon} alt="" size={24} round /> {x.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {d.runes.shards.length > 0 && <p className="text-xs text-subtle">Fragmenty: {d.runes.shards.join(" · ")}</p>}
+          {r.runes?.reason && <p className="mt-2 text-sm text-subtle">{r.runes.reason}</p>}
+        </Card>
+      </div>
+
+      <Card icon={<Swords size={18} />} title="Build w kolejności kupowania">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {d.boots && <ItemRow item={d.boots} />}
+          {d.core.map((it, i) => (
+            <ItemRow key={it.id} item={it} n={i + 1} />
+          ))}
+        </div>
+        {d.situational.length > 0 && (
+          <>
+            <div className="eyebrow mb-1.5 mt-4">Sytuacyjnie — zamień, gdy gra tego wymaga</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {d.situational.map((it) => (
+                <ItemRow key={it.id} item={it} />
               ))}
             </div>
-          </div>
+          </>
         )}
-      </div>
+        {d.dropped.length > 0 && (
+          <p className="mt-3 text-xs text-subtle">
+            Odrzuciliśmy propozycje AI, których nie ma w patchu {d.patch}: {d.dropped.join(", ")}.
+          </p>
+        )}
+      </Card>
 
-      {/* Matchup tips */}
-      <div className="bg-card border border-border rounded-lg p-5 shadow-sm">
-        <SectionHeader icon={<Target className="w-5 h-5" />} title="Wskazówki na matchup" color="#9c7bff" />
-        <ul className="space-y-2">
-          {result.matchup_tips.map((tip, i) => (
-            <li key={i} className="flex gap-3 text-sm">
-              <span className="text-primary font-bold">→</span>
-              <span>{tip}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </motion.div>
-  );
-}
-
-function SectionHeader({ icon, title, color }: { icon: React.ReactNode; title: string; color: string }) {
-  return (
-    <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border">
-      <span style={{ color }}>{icon}</span>
-      <h3 className="text-lg font-black uppercase tracking-wide" style={{ color, fontFamily: "'Barlow Condensed', sans-serif" }}>
-        {title}
-      </h3>
-    </div>
-  );
-}
-
-function Badge({ color, icon, children }: { color: string; icon: string; children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded"
-      style={{ background: `${color}15`, color, border: `1px solid ${color}40` }}>
-      <span>{icon}</span>{children}
-    </span>
-  );
-}
-
-function SummonerBadge({ name }: { name: string }) {
-  // Map common summoner names to ddragon spell file names
-  const SUMM_MAP: Record<string, string> = {
-    Flash: "SummonerFlash", Ignite: "SummonerDot", Teleport: "SummonerTeleport",
-    Heal: "SummonerHeal", Exhaust: "SummonerExhaust", Cleanse: "SummonerBoost",
-    Smite: "SummonerSmite", Barrier: "SummonerBarrier", Ghost: "SummonerHaste",
-    Clarity: "SummonerMana",
-  };
-  const file = SUMM_MAP[name] ?? "SummonerFlash";
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <img src={`${getDDBase()}/spell/${file}.png`} alt={name}
-        className="w-12 h-12 rounded border border-border"
-        onError={(e) => { e.currentTarget.style.opacity = "0.3"; }} />
-      <span className="text-[10px] font-bold uppercase tracking-wide" style={{ fontFamily: "'Rajdhani', sans-serif" }}>{name}</span>
-    </div>
-  );
-}
-
-function RunePill({ name, highlight, small, color }: { name: string; highlight?: boolean; small?: boolean; color?: string }) {
-  return (
-    <span
-      className={`inline-flex items-center px-2 ${small ? "py-0.5 text-[10px]" : "py-1 text-xs"} rounded font-medium`}
-      style={{
-        background: highlight ? `${color ?? "#d2ad62"}20` : "#172031",
-        color: highlight ? color : "#a8b0bf",
-        border: highlight ? `1px solid ${color ?? "#d2ad62"}50` : "1px solid #233047",
-        fontFamily: "'Rajdhani', sans-serif",
-      }}
-    >
-      {highlight && <span className="mr-1">★</span>}{name}
-    </span>
-  );
-}
-
-function ItemCard({ name, reason }: { name: string; reason: string }) {
-  return (
-    <div className="border border-border rounded p-2.5 bg-background hover:border-primary/50 transition-colors">
-      <div className="text-sm font-bold mb-0.5" style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>{name}</div>
-      <div className="text-xs text-muted-foreground leading-snug">{reason}</div>
+      {r.matchup_tips?.length > 0 && (
+        <Card icon={<Target size={18} />} title="Wskazówki na ten mecz">
+          <ul className="flex flex-col gap-2">
+            {r.matchup_tips.map((t, i) => (
+              <li key={i} className="flex gap-2 text-sm">
+                <span className="font-bold text-gold">→</span> {t}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      <p className="text-center text-xs text-subtle">Przedmioty, runy i czary sprawdzamy z oficjalnymi danymi gry (Data Dragon) dla patcha {d.patch}. Uzasadnienia pisze model AI — traktuj je jako podpowiedź.</p>
     </div>
   );
 }

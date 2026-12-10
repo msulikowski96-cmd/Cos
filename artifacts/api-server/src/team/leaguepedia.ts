@@ -34,6 +34,15 @@ const PAGE = 500;
 const MAX_GAMES = 2000;
 const TTL_MS = 3 * 3600_000;
 
+// Kolejność draftu z PicksAndBansS7 pod krótkimi aliasami (P1B1 = ban 1 drużyny 1 itd.), bo nazwy kolumn
+// powtarzają się z ScoreboardGames.
+const DRAFT_FIELDS = [1, 2].flatMap((t) => [1, 2, 3, 4, 5].flatMap((i) => [`PB.Team${t}Ban${i}=P${t}B${i}`, `PB.Team${t}Pick${i}=P${t}P${i}`, `PB.Team${t}Role${i}=P${t}R${i}`]));
+const FIELDS = [
+  "SG.GameId", "SG.DateTime_UTC", "SG.Tournament", "T.League", "SG.Team1", "SG.Team2", "SG.Winner",
+  "SG.Team1Picks", "SG.Team2Picks", "SG.Team1Bans", "SG.Team2Bans", "SG.Patch", "PB.Team1=PBTeam1",
+  ...DRAFT_FIELDS,
+].join(",");
+
 export class LeaguepediaError extends Error {}
 
 const cache = new Map<string, { at: number; games: ProGame[] }>();
@@ -46,9 +55,9 @@ async function cargoPage(where: string, offset: number, fetchImpl: typeof fetch)
   const params = new URLSearchParams({
     action: "cargoquery",
     format: "json",
-    tables: "ScoreboardGames=SG,Tournaments=T",
-    join_on: "SG.OverviewPage=T.OverviewPage",
-    fields: "SG.GameId,SG.DateTime_UTC,SG.Tournament,T.League,SG.Team1,SG.Team2,SG.Winner,SG.Team1Picks,SG.Team2Picks,SG.Team1Bans,SG.Team2Bans,SG.Patch",
+    tables: "ScoreboardGames=SG,Tournaments=T,PicksAndBansS7=PB",
+    join_on: "SG.OverviewPage=T.OverviewPage,SG.GameId=PB.GameId",
+    fields: FIELDS,
     where,
     order_by: "SG.DateTime_UTC DESC",
     limit: String(PAGE),

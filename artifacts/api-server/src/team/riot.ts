@@ -67,9 +67,14 @@ function remember<T>(k: string, ttl: number, value: T): T {
   return value;
 }
 
+let lastUsed = 0;
+/** Czy Strefa trenera pytała Riot w ostatnim czasie (zbieranie do tier listy wtedy czeka). */
+export const teamRiotRecentlyUsed = (ms: number) => Date.now() - lastUsed < ms;
+
 async function get<T>(url: string, ttlMs: number, allow404 = false): Promise<T | null> {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < hit.ttl) return hit.value as T | null;
+  lastUsed = Date.now();
   for (let attempt = 0; attempt < 3; attempt++) {
     await slot();
     let res: Response;

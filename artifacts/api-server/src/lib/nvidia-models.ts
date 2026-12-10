@@ -46,6 +46,11 @@ export interface StreamOptions {
   signal?: AbortSignal;
   /** Jeśli model nie wyśle nic w tym czasie, przechodzimy do następnego. */
   firstTokenMs?: number;
+  /**
+   * false = bez „myślenia” (chat_template_kwargs.enable_thinking). Przy długim poleceniu model z myśleniem potrafi
+   * zużyć cały limit tokenów na rozumowanie i zwrócić pustą odpowiedź — dla szybkich funkcji to wyłączamy.
+   */
+  thinking?: boolean;
 }
 
 /**
@@ -68,9 +73,10 @@ export async function streamChat(client: OpenAI, model: string, messages: OpenAI
         messages,
         temperature: opts.temperature ?? 0.3,
         top_p: opts.topP ?? 0.8,
-        max_tokens: opts.maxTokens + 3000,
+        max_tokens: opts.thinking === false ? opts.maxTokens : opts.maxTokens + 3000,
         stream: true,
-      },
+        ...(opts.thinking === false ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+      } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
       { signal: local.signal },
     );
     let text = "";

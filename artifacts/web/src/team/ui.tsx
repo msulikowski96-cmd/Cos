@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { AlertTriangle, Loader2, Plus, RefreshCw, Sparkles, Trash2, UserRound } from "lucide-react";
 import { CHAMP_BY_ID, ROLES, ROLE_LABEL, type Role } from "@workspace/draft-core";
 import { ChampIcon } from "@/draft/components/ChampIcon";
-import { RIOT_ID_RE, tierLabel, type LoadState, type PlayerReport, type TeamProfile, type WsPlayer } from "./api";
+import { RIOT_ID_RE, tierLabel, type DraftOrderProfile, type LoadState, type PlayerReport, type TeamProfile, type WsPlayer } from "./api";
 
 export const champName = (id: string) => CHAMP_BY_ID[id]?.name ?? id;
 
@@ -272,6 +272,7 @@ export function ProTeamView({ profile, onBan }: { profile: TeamProfile; onBan?: 
           </div>
         ))}
       </div>
+      {profile.draftOrder && <DraftOrderView d={profile.draftOrder} onBan={onBan} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <BanList title="Banują przeciwko nim" hint="Czego boją się rywale" items={profile.bansAgainst} onBan={onBan} />
         <BanList title="Sami banują" hint="Czego nie chcą widzieć po drugiej stronie" items={profile.bansBy} onBan={onBan} />
@@ -295,6 +296,46 @@ export function ProTeamView({ profile, onBan }: { profile: TeamProfile; onBan?: 
               </span>
             </div>
           ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SLOT_HINT = ["1. pick", "2. pick", "3. pick", "4. pick", "5. pick (ostatni)"];
+
+/** Kolejność draftu drużyny pro: co pokazują wcześnie, co chowają na koniec, jak rozkładają role i bany. */
+export function DraftOrderView({ d, onBan }: { d: DraftOrderProfile; onBan?: (id: string) => void }) {
+  return (
+    <div className="rounded-[10px] border border-line p-3">
+      <div className="eyebrow">Kolejność draftu · {d.games} gier</div>
+      <p className="mb-3 text-xs text-subtle">
+        Picki 1–3 padają w pierwszej fazie, zanim rywal pokaże skład — to postacie, których drużyna się nie boi odsłonić. Picki 4–5 to zwykle counterpicki i to, co chowa na koniec.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <BanList title="Pierwszy pick po niebieskiej" hint="Co biorą od razu (B1)" items={d.firstPicks} onBan={onBan} />
+        <BanList title="Otwarcie po czerwonej" hint="Dwa pierwsze picki (R1–R2)" items={d.redOpeners} onBan={onBan} />
+        <BanList title="Wcześnie (picki 1–3)" hint="Bez obaw o counter" items={d.earlyPicks} onBan={onBan} />
+        <BanList title="Późno (picki 4–5)" hint="Counterpicki i ukryte postacie" items={d.latePicks} onBan={onBan} />
+        <BanList title="Bany w 1. fazie" hint="Co wyrzucają od razu" items={d.bansPhase1} onBan={onBan} />
+        <BanList title="Bany w 2. fazie" hint="Celowane pod wasz skład" items={d.bansPhase2} onBan={onBan} />
+      </div>
+      <div className="mt-3">
+        <div className="eyebrow mb-1">Która rola na którym picku</div>
+        <div className="grid gap-1.5 sm:grid-cols-5">
+          {d.roleBySlot.map((slot, i) => {
+            const sorted = Object.entries(slot).sort((a, b) => b[1] - a[1]);
+            return (
+              <div key={i} className="rounded-[8px] border border-line px-2 py-1.5 text-xs">
+                <div className="font-bold text-text">{SLOT_HINT[i]}</div>
+                {sorted.slice(0, 2).map(([r, v]) => (
+                  <div key={r} className="num text-subtle">
+                    {ROLE_LABEL[r as Role]} {Math.round(v)}%
+                  </div>
+                ))}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

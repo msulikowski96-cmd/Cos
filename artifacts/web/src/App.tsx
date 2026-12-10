@@ -26,6 +26,8 @@ const NotFound = lazy(() => import("@/pages/not-found"));
 const AuthPage = lazy(() => import("@/pages/auth"));
 const DraftPage = lazy(() => import("@/draft/DraftPage"));
 const TeamPage = lazy(() => import("@/team/TeamPage"));
+const ReportPage = lazy(() => import("@/team/ReportPage"));
+const TierListPage = lazy(() => import("@/pages/tier-list"));
 const AdminPage = lazy(() => import("@/pages/admin"));
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -102,6 +104,8 @@ function Router() {
         <Route path="/optymalizator" component={Optimizer} />
         <Route path="/draft" component={DraftPage} />
         <Route path="/trener" component={TeamPage} />
+        <Route path="/raport/:token" component={ReportPage} />
+        <Route path="/tier-lista" component={TierListPage} />
 
         {/* Protected (requires login) */}
         <Route path="/admin">{() => <Protected component={AdminPage} />}</Route>

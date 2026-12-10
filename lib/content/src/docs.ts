@@ -188,10 +188,13 @@ export const OPTIMIZER: Doc = {
   body: `
 ## Jak z niego korzystać
 
-1. Wybierz swojego championa i linię, na której zagrasz.
-2. Dodaj przeciwników — co najmniej jednego, a im więcej, tym trafniejsza rekomendacja. Najważniejsze jest, żeby wskazać przeciwników, którzy realnie zagrażają twojej postaci.
+1. Wybierz swoją rolę i championa w tym slocie (lewa kolumna to twoja drużyna).
+2. Dodaj przeciwników po prawej — co najmniej jednego, a im więcej, tym trafniejsza rekomendacja. Przeciwnik na tej samej roli co ty jest traktowany jako rywal z linii.
 3. Opcjonalnie dodaj sojuszników. Pomagają w sytuacjach, w których skład drużyny zmienia wybór, na przykład gdy ktoś z twojej strony już daje leczenie albo kontrolę tłumu.
-4. Kliknij „Wygeneruj build” i poczekaj kilkanaście sekund na wynik.
+4. Sprawdź sekcję „Czego potrzebujesz przeciw tej drużynie”: rodzaj obrażeń wroga, kontrolę tłumu i poke liczymy od razu, bez AI.
+5. Kliknij „Ułóż build z AI” i poczekaj kilka–kilkanaście sekund.
+
+Oba składy możesz też przenieść jednym kliknięciem z [analizatora draftu](/draft) — przycisk „Build pod ten skład”.
 
 ## Co dostajesz w wyniku
 
@@ -206,7 +209,7 @@ export const OPTIMIZER: Doc = {
 
 Najważniejsza jest część z uzasadnieniami. Build bez powodu to tylko lista przedmiotów, a z powodem uczy cię, jak myśleć o matchupie. Jeśli przeciwnik ma dużo obrażeń magicznych, a w buildzie pojawia się odporność na magię, wiesz, dlaczego. Gdy gra potoczy się inaczej, na przykład twój przeciwnik z linii zacznie przegrywać, a zagrozi ci ktoś inny, sięgnij po przedmioty sytuacyjne zamiast trzymać się pierwotnego planu.
 
-Traktuj wynik jako punkt wyjścia. AI może się mylić, a gra zmienia się z każdym patchem: nazwy przedmiotów, ich ceny i działanie bywają inne, niż w danych, na których oparto rekomendację. Przed zakupem sprawdź opis przedmiotu w sklepie w grze.
+Każdy przedmiot, buty, runę i czar z odpowiedzi AI sprawdzamy z oficjalnymi danymi gry (Data Dragon) dla bieżącego patcha. Przedmiot, którego nie ma w grze, odrzucamy i o tym piszemy, a runa musi należeć do wybranej ścieżki i właściwego rzędu. Dlatego nie zobaczysz w wyniku zmyślonej nazwy ani przedmiotu usuniętego kilka patchy temu. Uzasadnienia pisze jednak model AI, więc traktuj je jako podpowiedź, a nie wyrocznię.
 
 ## Czym różni się od zakładki Build w profilu
 

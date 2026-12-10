@@ -1,11 +1,12 @@
 // Zakładka „Scouting”: rywale (konta solo queue i/lub drużyna z ligi pro), propozycje banów i plan na mecz.
 import { useEffect, useMemo, useState } from "react";
-import { Ban, Download, Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { Ban, Check, Download, FileText, Link2, Loader2, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { emptyDraft, suggestBans } from "@workspace/draft-core";
 import { ChampIcon } from "@/draft/components/ChampIcon";
 import { ChampionPicker } from "@/draft/components/ChampionPicker";
 import { fetchProTeam, fetchProTeams, usePlayerReports, uid, type Opponent, type TeamProfile, type TeamStatus, type Workspace } from "./api";
 import { LoginNotice, Notice, PlayerCard, PlayersEditor, ProTeamView, Section, SourceNote, champName } from "./ui";
+import { MatchReportView, buildReport, shareReport, type MatchReport } from "./report";
 
 interface Props {
   ws: Workspace;
@@ -56,12 +57,13 @@ export function ScoutingTab({ ws, update, status, selectedId, onSelect, onOpenSe
         )}
       </Section>
 
-      {opp && <OpponentView key={opp.id} opp={opp} edit={edit} status={status} onDelete={() => { update((w) => void (w.opponents = w.opponents.filter((o) => o.id !== opp.id))); onSelect(null); }} onOpenSeries={() => onOpenSeries(opp.id)} />}
+      {opp && <OpponentView key={opp.id} teamName={ws.roster.name} opp={opp} edit={edit} status={status} onDelete={() => { update((w) => void (w.opponents = w.opponents.filter((o) => o.id !== opp.id))); onSelect(null); }} onOpenSeries={() => onOpenSeries(opp.id)} />}
     </div>
   );
 }
 
-function OpponentView({ opp, edit, status, onDelete, onOpenSeries }: { opp: Opponent; edit: (fn: (o: Opponent) => void) => void; status: TeamStatus; onDelete: () => void; onOpenSeries: () => void }) {
+function OpponentView({ teamName, opp, edit, status, onDelete, onOpenSeries }: { teamName: string; opp: Opponent; edit: (fn: (o: Opponent) => void) => void; status: TeamStatus; onDelete: () => void; onOpenSeries: () => void }) {
+  const [report, setReport] = useState<MatchReport | null>(null);
   const { state, loadAll } = usePlayerReports(opp.region, opp.players);
   const loadingAny = Object.values(state).some((s) => s.status === "loading");
   const [pro, setPro] = useState<{ loading: boolean; profile: TeamProfile | null; error: string | null }>({ loading: false, profile: null, error: null });
@@ -108,6 +110,23 @@ function OpponentView({ opp, edit, status, onDelete, onOpenSeries }: { opp: Oppo
         title={opp.name || "Bez nazwy"}
         actions={
           <>
+            <button
+              className="btn"
+              onClick={() =>
+                setReport(
+                  buildReport({
+                    team: teamName,
+                    opp,
+                    players: state,
+                    suggestions,
+                    pro: pro.profile,
+                    leagueLabel: status.leagues.find((l) => l.id === opp.proTeam?.league)?.label ?? "",
+                  }),
+                )
+              }
+            >
+              <FileText size={15} /> Raport przed meczem
+            </button>
             <button className="btn btn-gold" onClick={onOpenSeries}>
               Draft serii z tym rywalem
             </button>
@@ -212,6 +231,8 @@ function OpponentView({ opp, edit, status, onDelete, onOpenSeries }: { opp: Oppo
         </Section>
       )}
 
+      {report && <ReportOverlay report={report} loggedIn={status.loggedIn} onClose={() => setReport(null)} />}
+
       {picker && (
         <ChampionPicker
           draft={pickerDraft}
@@ -307,6 +328,67 @@ function ProTeamPicker({ status, value, onChange }: { status: TeamStatus; value:
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** Podgląd raportu na pełnym ekranie: druk (także do PDF) i link dla zawodników. */
+function ReportOverlay({ report, loggedIn, onClose }: { report: MatchReport; loggedIn: boolean; onClose: () => void }) {
+  const [link, setLink] = useState<{ state: "idle" | "saving" | "done" | "error"; url?: string; error?: string }>({ state: "idle" });
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    document.body.classList.add("report-open");
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.classList.remove("report-open");
+    };
+  }, [onClose]);
+  const share = async () => {
+    setLink({ state: "saving" });
+    try {
+      const { token } = await shareReport(report);
+      setLink({ state: "done", url: `${location.origin}/raport/${token}` });
+    } catch (e) {
+      setLink({ state: "error", error: (e as Error).message });
+    }
+  };
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      window.prompt?.("Skopiuj link do raportu:", url);
+    }
+  };
+  return (
+    <div className="report-print fixed inset-0 z-50 overflow-y-auto bg-ink" role="dialog" aria-modal="true" aria-label="Raport przed meczem">
+      <div className="gutter mx-auto max-w-4xl py-4">
+        <div className="no-print mb-4 flex flex-wrap items-center gap-2">
+          <button className="btn btn-gold" onClick={() => window.print()}>
+            <Printer size={15} /> Drukuj / PDF
+          </button>
+          {loggedIn && link.state !== "done" && (
+            <button className="btn" onClick={share} disabled={link.state === "saving"}>
+              {link.state === "saving" ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />} Link dla zawodników
+            </button>
+          )}
+          {link.state === "done" && link.url && (
+            <button className="btn" onClick={() => copy(link.url!)}>
+              {copied ? <Check size={15} /> : <Link2 size={15} />} {copied ? "Skopiowano" : "Kopiuj link"}
+            </button>
+          )}
+          <button className="btn ml-auto !p-2" onClick={onClose} aria-label="Zamknij raport">
+            <X size={16} />
+          </button>
+          {link.state === "done" && <p className="w-full break-all text-xs text-subtle">{link.url} — każdy z tym linkiem zobaczy raport (bez logowania). Raport to kopia z tej chwili; po zmianach w scoutingu utwórz nowy.</p>}
+          {link.state === "error" && <p className="w-full text-sm text-bad">{link.error}</p>}
+          {!loggedIn && <p className="w-full text-xs text-subtle">Zaloguj się, żeby wysłać raport linkiem.</p>}
+        </div>
+        <MatchReportView r={report} />
+      </div>
     </div>
   );
 }
