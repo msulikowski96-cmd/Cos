@@ -14,7 +14,6 @@ import {
   getFirestore,
   doc,
   getDoc,
-  getDocFromServer,
   collection,
   getDocs,
   setDoc,
@@ -87,21 +86,6 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Test Connection on startup as required by Firebase skill
-export async function testFirestoreConnection(): Promise<boolean> {
-  try {
-    await getDocFromServer(doc(db, "test", "connection"));
-    return true;
-  } catch (error: any) {
-    if (error instanceof Error && error.message.includes("the client is offline")) {
-      console.warn("Firebase client is currently offline. Check network or config.");
-    }
-    return false;
-  }
-}
-
-// Execute connection test on initialization
-testFirestoreConnection().catch(() => {});
 
 // Firestore Helper: Sync User Document
 export async function syncUserDoc(user: FirebaseUser): Promise<void> {
